@@ -536,8 +536,8 @@
     // Update intro heading
     const [code, title, sub] = SECTION_META[mode] || SECTION_META.home;
     $('#sectionCode').textContent = code;
-    $('#sectionTitle').textContent = opts.customTitle || title;
-    $('#sectionSubtitle').textContent = opts.customSub || sub;
+    $('#sectionTitle').innerHTML = renderRichText(opts.customTitle || title);
+    $('#sectionSubtitle').innerHTML = renderRichText(opts.customSub || sub);
 
     // Toggle panels
     const isStudy = ['quiz', 'traps', 'dynamic', 'exam', 'review'].includes(mode);
@@ -862,7 +862,7 @@
       ref.classList.remove('hidden');
       ref.innerHTML = `
         <b>Công thức gốc · Ch.${linked.chapter}</b>
-        <div style="color:var(--muted);margin-top:2px">${esc(linked.title)}</div>
+        <div style="color:var(--muted);margin-top:2px">${renderRichText(linked.title)}</div>
         <div class="refMath">${renderMathHTML(linked.latex, true)}</div>
       `;
     }
@@ -986,7 +986,7 @@
       return `
         <button type="button" class="studyDeck" data-open-ch="${ch.id}">
           <span class="studyDeckFace">
-            <span class="studyDeckCover mathCover">${esc(ch.code)}</span>
+            <span class="studyDeckCover mathCover">${renderRichText(ch.code)}</span>
             <strong>${esc(ch.short)}</strong>
             <small>${chFormulas.length} công thức · ${chQuizzes} quiz</small>
             <span class="tilebadge">${chDone}/${chFormulas.length} đã nhớ</span>
@@ -1109,7 +1109,7 @@
       <div class="journeyrail">
         ${FORMULAS.map(f => {
           const done = (profile.mastered[f.id]?.c || 0) > 0;
-          return `<button type="button" class="journeypoint mathPoint ${done ? 'done' : ''}" data-jp="${esc(f.id)}" title="Ch.${f.chapter}: ${esc(f.title)}">${esc(f.code)}</button>`;
+          return `<button type="button" class="journeypoint mathPoint ${done ? 'done' : ''}" data-jp="${esc(f.id)}" title="Ch.${f.chapter}: ${esc(f.title.replace(/\$/g, ''))}">${renderRichText(f.code)}</button>`;
         }).join('')}
       </div>
 
