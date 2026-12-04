@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="vi" data-wallpaper>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#f8f6f0">
+  <title>IT4593 LAB · DENIA STUDY</title>
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="IT4593 LAB · Nhập môn Kỹ thuật Truyền thông">
+  <meta property="og:description" content="Học thuộc 100% công thức IT4593 HUST qua Quiz 4 tầng & Phản hồi 3 dòng">
+  <link rel="icon" type="image/png" href="./favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./favicon.png">
+  <!-- KaTeX for crisp math rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="./style.css?v=it4593-1">
+</head>
+<body>
+  <div id="wallpaperLayer" aria-hidden="true"></div>
+  <div class="cosmos" aria-hidden="true"><div class="nebula"></div><div class="stars"></div><div class="stargrid"></div></div>
+
+  <header>
+    <div class="headerStart">
+      <button class="brand" data-go="home" style="display:flex;align-items:center;gap:14px;white-space:nowrap;">
+        <span class="brandmark" style="width:54px;height:54px;flex-shrink:0;padding:0;overflow:hidden;background:transparent;">
+          <img src="./mups.jpg" alt="Logo" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:14px;">
+        </span>
+        <span>
+          <b>DENIA · IT4593</b>
+          <small>COMMUNICATION LAB</small>
+        </span>
+      </button>
+    </div>
+    <div class="headright">
+      <small id="headerCount">47 nhóm công thức</small>
+      <button id="wallpaperButton" class="iconbutton" aria-label="Thay ảnh nền" title="Thay ảnh nền">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 5-5 4 4 4-6 5 6"/>
+        </svg>
+      </button>
+      <button id="themeToggle" class="iconbutton" aria-label="Đổi chế độ sáng tối" title="Đổi chế độ sáng tối">☾</button>
+      <button id="soundToggle" class="iconbutton" aria-label="Mở trình phát nhạc nền" title="Nhạc nền">♪</button>
+      <button id="accountButton"><span class="avatar">✦</span> Hồ sơ · Khách</button>
+    </div>
+  </header>
+
+  <div class="menuToolbar">
+    <button type="button" id="menuToggle" aria-label="Menu chính" title="Menu chính" aria-controls="mainMenu" aria-expanded="false">
+      <span aria-hidden="true" class="windowIcon"></span>
+    </button>
+  </div>
+
+  <div class="shell">
+    <nav id="mainMenu" class="tabs" hidden aria-label="Điều hướng chính">
+      <div class="menuItems">
+        <div class="navlabel">HỌC TẬP</div>
+        <button data-mode="home" class="active"><i>⌂</i><span>Trang chủ<small>ASTRAL STATION</small></span></button>
+        <button data-mode="quiz"><i>◈</i><span>Luyện Quiz 4 tầng<small>QUIZ-TO-INTUITION</small></span></button>
+        <button data-mode="traps"><i>⚡</i><span>Săn bẫy HUST<small>TRAP DRILL</small></span></button>
+        <button data-mode="dynamic"><i>∞</i><span>Thế số vô hạn<small>DYNAMIC MATH</small></span></button>
+        <button data-mode="exam"><i>⏱</i><span>Thi thử GK / CK<small>EXAM SIMULATOR</small></span></button>
+        <button data-mode="review"><i>⟳</i><span>Ôn câu sai<small>MEMORY RECOVERY</small></span></button>
+
+        <div class="navlabel librarynav">QUẢN LÝ</div>
+        <button data-mode="chapters"><i>▦</i><span>Bộ 12 Chương<small>STUDY DECKS</small></span></button>
+        <button data-mode="vault"><i>▤</i><span>Kho Công thức<small>FORMULA VAULT</small></span></button>
+        <button data-mode="progress"><i>◷</i><span>Tiến độ<small>JOURNEY RECORDS</small></span></button>
+
+        <div class="navfoot">
+          <div class="navsystem"><span></span> Sẵn sàng học</div>
+          <small>IT4593 Lab · DENIA v1.0</small>
+        </div>
+      </div>
+    </nav>
+
+    <main class="wrap">
+      <section class="intro">
+        <div class="eyebrow" id="sectionCode">IT4593 · HUST</div>
+        <h1 id="sectionTitle">Nhập môn Kỹ thuật Truyền thông</h1>
+        <p id="sectionSubtitle">Làm trắc nghiệm trước, ngộ bản chất dần qua phản hồi 3 dòng.</p>
+      </section>
+
+      <!-- ================= HOME PANEL ================= -->
+      <section id="homePanel">
+        <div class="hero heroDeck">
+          <div class="heroSakura" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="heroTrack" id="heroTrack" aria-label="Trạng thái học tập">
+            <!-- Slide 1 -->
+            <div class="heroSlide heroGrid">
+              <div class="heroText">
+                <div class="missiontag"><span></span> KHÔNG GIAN HỌC TẬP</div>
+                <h2 id="welcomeText">Chào mừng đến IT4593 LAB!</h2>
+                <p>Không cần đọc 286 trang tích phân trước. Cứ bấm làm Quiz 4 tầng, xem giải thích 3 dòng ngay lập tức và tự ngộ ra bản chất.</p>
+                <div class="actions">
+                  <button class="primary" data-go="quiz">Bắt đầu Quiz <span>›</span></button>
+                  <button class="secondary" data-go="vault">Mở Kho Công thức</button>
+                </div>
+              </div>
+              <div class="astralArt" aria-hidden="true">
+                <div class="orbit orbitA"></div><div class="orbit orbitB"></div><div class="orbit orbitC"></div>
+                <div class="planet"><img src="./hero.jpg" alt=""></div>
+              </div>
+            </div>
+            <!-- Slide 2 -->
+            <div class="heroSlide heroGrid">
+              <div class="heroText">
+                <div class="missiontag"><span></span> TIẾN ĐỘ 12 CHƯƠNG</div>
+                <h2>Tổng quan độ thành thạo</h2>
+                <p>Theo dõi tỷ lệ thuộc công thức và tỷ lệ chính xác qua từng lượt luyện tập.</p>
+                <div class="actions">
+                  <button class="primary" data-go="progress">Xem bản đồ tiến độ <span>›</span></button>
+                  <button class="secondary" data-go="chapters">Chọn bộ 12 Chương</button>
+                </div>
+              </div>
+              <div class="heroPanelStats" id="heroProgressStats"></div>
+            </div>
+            <!-- Slide 3 -->
+            <div class="heroSlide heroGrid">
+              <div class="heroText">
+                <div class="missiontag"><span></span> SĂN BẪY ĐỀ THI HUST</div>
+                <h2>Miễn nhiễm Top 12 Bẫy thi</h2>
+                <p>Luyện chuyên sâu bẫy đổi phương sai σ² ≠ N₀/2, quên đổi dB, nhầm RC/RRC và hệ số 2 giữa PAM &amp; PSK.</p>
+                <div class="actions">
+                  <button class="primary" data-go="traps">Vào Săn bẫy HUST <span>›</span></button>
+                  <button class="secondary" data-go="review">Ôn câu sai</button>
+                </div>
+              </div>
+              <div class="heroPanelStats" id="heroReviewStats"></div>
+            </div>
+          </div>
+          <button type="button" class="heroArrow heroPrev" id="heroPrev" aria-label="Thẻ trước">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <button type="button" class="heroArrow heroNext" id="heroNext" aria-label="Thẻ tiếp theo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+          <div class="heroNav" role="tablist" aria-label="Chuyển thẻ trạng thái">
+            <button type="button" class="heroDot active" data-hero-slide="0" role="tab" aria-selected="true" aria-label="Không gian học tập"></button>
+            <button type="button" class="heroDot" data-hero-slide="1" role="tab" aria-selected="false" aria-label="Tiến độ học tập"></button>
+            <button type="button" class="heroDot" data-hero-slide="2" role="tab" aria-selected="false" aria-label="Săn bẫy HUST"></button>
+          </div>
+        </div>
+
+        <div class="homeMetrics" id="homeMetrics"></div>
+
+        <div class="sectionhead">
+          <h2>Chọn chế độ luyện tập</h2>
+          <span>QUIZ-TO-INTUITION</span>
+        </div>
+        <div class="modulegrid">
+          <button class="module" data-go="quiz">
+            <div class="moduleicon">◈</div>
+            <small>4 TẦNG XOẮN ỐC</small>
+            <h3>Luyện Quiz Công thức</h3>
+            <p>Vá lỗ hổng công thức, hiểu biến số, thế số nhanh và phản hồi 3 dòng sau mỗi câu.</p>
+            <span>Vào bài luyện ›</span>
+          </button>
+          <button class="module" data-go="traps">
+            <div class="moduleicon">⚡</div>
+            <small>ĐỀ THI THẬT HUST</small>
+            <h3>Săn bẫy HUST</h3>
+            <p>Tập trung vào các bẫy hay mất điểm nhất: σ² biến đổi, dB, RC/RRC, SER vs BER.</p>
+            <span>Trị dứt điểm bẫy ›</span>
+          </button>
+          <button class="module" data-go="dynamic">
+            <div class="moduleicon">∞</div>
+            <small>SINH SỐ TỰ ĐỘNG</small>
+            <h3>Thế số vô hạn</h3>
+            <p>Random số đầu vào mới mỗi lượt chơi cho Shannon, Nyquist, E/P, PAM/PSK — chống học vẹt.</p>
+            <span>Tạo đề mới ngay ›</span>
+          </button>
+          <button class="module" data-go="chapters">
+            <div class="moduleicon">▦</div>
+            <small>12 CHƯƠNG IT4593</small>
+            <h3>Bộ 12 Chương</h3>
+            <p>Chồng thẻ flashcard cho từng chương: bấm chọn chương để luyện Quiz hoặc xem công thức.</p>
+            <span>Chọn chương học ›</span>
+          </button>
+          <button class="module" data-go="vault">
+            <div class="moduleicon">▤</div>
+            <small>FLASHCARD + CHE CÔNG THỨC</small>
+            <h3>Kho Công thức</h3>
+            <p>Tra cứu 100% công thức KaTeX kèm bản chất 1 câu, mẹo nhớ 5 giây và chế độ che để tự nhẩm.</p>
+            <span>Mở sổ tay ›</span>
+          </button>
+          <button class="module" data-go="exam">
+            <div class="moduleicon">⏱</div>
+            <small>BẤM GIỜ 20 PHÚT</small>
+            <h3>Thi thử GK / CK</h3>
+            <p>Trộn 20 câu theo đúng tỉ lệ đề thi thật (lý thuyết + bẫy + thế số động) và chấm điểm.</p>
+            <span>Vào phòng thi ›</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ================= QUIZ / STUDY PANEL ================= -->
+      <section class="stats hidden" id="roundStats">
+        <div class="stat"><small>Đã trả lời</small><strong id="answered">0/0</strong></div>
+        <div class="stat"><small>Đúng · Combo</small><strong id="correct">0</strong></div>
+        <button type="button" class="stat reviewStat" id="reviewMissedBtn" title="Ôn lại ngay các câu đã trả lời sai" disabled>
+          <small id="thirdStatLabel">Câu cần ôn</small>
+          <strong id="missed">0</strong>
+        </button>
+      </section>
+
+      <div id="study" class="layout hidden">
+        <section class="card">
+          <div class="quizTopRow">
+            <div class="eyebrow" id="counter">CÂU 1 / 10</div>
+            <div class="tierTag" id="questionBadge">TIER 1</div>
+          </div>
+          <div class="progress"><i id="bar"></i></div>
+          <div id="body"></div>
+        </section>
+
+        <aside class="card">
+          <h3>Góc ghi nhớ</h3>
+          <p id="asideDesc">Làm trắc nghiệm trước, đọc <b>Phản hồi 3 dòng</b> ngay sau mỗi câu để hiểu dần bản chất.</p>
+          <div class="tierFilters" id="tierFilters">
+            <small class="filterTitle">Lọc theo tầng độ khó</small>
+            <div class="pillRow">
+              <button type="button" class="pill active" data-tier="all">Tất cả</button>
+              <button type="button" class="pill" data-tier="1">Tầng 1</button>
+              <button type="button" class="pill" data-tier="2">Tầng 2</button>
+              <button type="button" class="pill" data-tier="3">Tầng 3</button>
+              <button type="button" class="pill" data-tier="4">Bẫy HUST</button>
+            </div>
+          </div>
+          <div id="chapterFilterBox" class="chapterSelectWrap">
+            <label>Lọc theo chương
+              <select id="quizChapterSelect"></select>
+            </label>
+          </div>
+          <label class="check" style="margin-top:12px"><input id="shuffle" type="checkbox" checked> Xáo trộn câu hỏi &amp; đáp án</label>
+          <div class="actions">
+            <button type="button" class="secondary" id="hintBtn">💡 Gợi ý (H)</button>
+            <button type="button" class="secondary" id="restart">Làm lại lượt này</button>
+          </div>
+          <div id="quickFormulaRef" class="quickRef hidden"></div>
+          <p class="hint" style="margin-top:14px">Phím <b>1–4</b> chọn đáp án · <b>Enter</b> qua câu tiếp · <b>H</b> mở gợi ý.</p>
+        </aside>
+      </div>
+
+      <!-- ================= 12 CHAPTERS STUDY DECK ================= -->
+      <section id="setList" class="table hidden" aria-label="Bộ 12 Chương IT4593"></section>
+
+      <!-- ================= FORMULA VAULT (KHO CÔNG THỨC) ================= -->
+      <section id="vaultTools" class="archiveTools hidden">
+        <input id="vaultSearch" type="search" placeholder="Tìm công thức, ký hiệu (vd: erfc, Shannon, PAM, Nyquist)..." aria-label="Tìm công thức">
+        <select id="vaultChapter" aria-label="Lọc theo chương"></select>
+        <select id="vaultTag" aria-label="Lọc theo nhóm">
+          <option value="all">Tất cả nhóm</option>
+          <option value="bẫy HUST">⚡ Có bẫy HUST</option>
+          <option value="BER/SER">BER / SER</option>
+          <option value="băng thông">Băng thông &amp; η</option>
+          <option value="PSD">Phổ PSD</option>
+          <option value="năng lượng">Năng lượng &amp; Công suất</option>
+          <option value="ISI">Nhiễu ISI &amp; RC/RRC</option>
+          <option value="bộ thu">Bộ thu &amp; MF</option>
+        </select>
+        <button type="button" class="secondary" id="blindToggle" aria-pressed="false">🙈 Che công thức</button>
+        <small id="vaultCount"></small>
+      </section>
+      <section id="vaultList" class="vaultGrid hidden"></section>
+
+      <!-- ================= PROGRESS PANEL ================= -->
+      <section id="progressPanel" class="card hidden"></section>
+
+      <div class="footer">IT4593 LAB · Kế thừa giao diện DENIA LABORATORY · Render toán học với KaTeX · Dữ liệu lưu cục bộ offline</div>
+    </main>
+  </div>
+
+  <!-- ================= WALLPAPER DIALOG ================= -->
+  <dialog id="wallpaperDialog" aria-labelledby="wallpaperTitle">
+    <div class="dialogtop"><h2 id="wallpaperTitle">Thay ảnh nền</h2><button type="button" class="secondary" id="closeWallpaper">Đóng</button></div>
+    <p class="caption">Cá nhân hóa không gian học tập bằng ảnh của bạn. Khi chọn ảnh, các khung sẽ tự chuyển sang hiệu ứng kính mờ.</p>
+    <div id="wallpaperPreview" class="wallpaperPreview"><span id="wallpaperPreviewLabel" hidden>Ảnh nền mặc định</span></div>
+    <input type="file" id="wallpaperInput" accept="image/*" aria-label="Chọn ảnh nền từ thiết bị" tabindex="-1">
+    <div class="wallpaper-actions">
+      <button class="primary" type="button" id="chooseWallpaper">Chọn ảnh từ máy</button>
+      <button class="secondary" type="button" id="resetWallpaper" disabled>Khôi phục mặc định</button>
+    </div>
+    <p id="wallpaperStatus" role="status" class="caption"></p>
+    <p class="caption">Ảnh được lưu riêng trên trình duyệt này. Dùng nút ☾ để chuyển chế độ sáng/tối phù hợp với ảnh.</p>
+  </dialog>
+
+  <!-- ================= ACCOUNT DIALOG ================= -->
+  <dialog id="accountDialog" aria-labelledby="accountTitle">
+    <div class="accountHeader">
+      <img src="./mups.jpg" width="48" height="48" alt="">
+      <h2 id="accountTitle">Hồ sơ học tập</h2>
+      <button class="secondary accountClose" id="closeAccount" aria-label="Đóng">×</button>
+    </div>
+    <p id="accountStatus" aria-live="polite">Tiến độ học IT4593 được lưu cục bộ trên trình duyệt này.</p>
+    <section id="localAccount">
+      <h3>Hồ sơ trên thiết bị</h3>
+      <p>Bạn có thể tạo nhiều hồ sơ (VD: Ôn GK, Ôn CK) và xuất/nhập bản sao lưu JSON.</p>
+      <label>Chọn hồ sơ<select id="profileSelect"></select></label>
+      <form id="localForm">
+        <label>Tên hồ sơ mới<input id="profileName" required maxlength="32" placeholder="Tên hồ sơ"></label>
+        <button class="secondary" type="submit">Tạo hồ sơ</button>
+      </form>
+      <div class="actions" style="margin-top:16px">
+        <button type="button" class="secondary" id="exportDataBtn">⬇ Xuất backup JSON</button>
+        <button type="button" class="secondary" id="resetProgressBtn">↺ Xóa tiến độ hồ sơ này</button>
+      </div>
+    </section>
+  </dialog>
+
+  <!-- ================= MUSIC DIALOG ================= -->
+  <dialog id="musicDialog" aria-labelledby="musicTitle">
+    <div class="dialogtop"><h2 id="musicTitle">♫ Nhạc nền</h2><button type="button" class="secondary" id="musicClose" aria-label="Đóng">✕</button></div>
+    <p id="musicNow" style="font-weight:700;margin-bottom:4px"></p>
+    <input id="musicSeek" type="range" min="0" max="100" value="0" aria-label="Vị trí phát">
+    <div id="musicTime" class="music-status"></div>
+    <div class="music-controls">
+      <button class="primary" id="musicPrev" aria-label="Bài trước">◀◀</button>
+      <button class="primary" id="musicPlay">▶ Phát</button>
+      <button class="primary" id="musicNext" aria-label="Bài sau">▶▶</button>
+    </div>
+    <div id="musicTracks"></div>
+    <label>Âm lượng <input id="musicVolume" type="range" min="0" max="1" step=".05" value=".5"></label>
+    <label><input id="musicShuffle" type="checkbox"> Phát ngẫu nhiên</label>
+    <label><input id="musicRepeat" type="checkbox"> Lặp lại một bài</label>
+    <label><input id="musicEffects" type="checkbox" checked> Âm báo đúng/sai</label>
+    <p id="musicStatus" role="status" class="music-status"></p>
+  </dialog>
+
+  <script defer src="./formulas-data.js?v=1"></script>
+  <script defer src="./quiz-data.js?v=1"></script>
+  <script defer src="./app.js?v=1"></script>
+  <script defer src="./wallpaper.js"></script>
+  <script defer src="./music-list.js"></script>
+  <script defer src="./music.js"></script>
+  <script defer src="./sakura.js"></script>
+</body>
+</html>
