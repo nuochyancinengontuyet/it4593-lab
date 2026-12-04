@@ -651,26 +651,65 @@
   function buildQueue() {
     clearExamTimer();
     let pool = [];
+    const genBidir = window.generateBidirectionalFormulaQuizzes || (() => []);
+    const genParam = window.generateChapterParametricQuestions || (() => []);
+
     if (mode === 'quiz') {
-      pool = QUIZ_BANK.filter(q => {
+      const staticPool = QUIZ_BANK.filter(q => {
         if (filterFormulaId) return q.formulaId === filterFormulaId;
-        if (filterTier !== 'all' && String(q.tier) !== filterTier) return false;
         if (filterChapter !== 'all' && String(q.chapter) !== filterChapter) return false;
         return true;
       });
+      // Mỗi lần gọi buildQueue (kể cả Làm lại lượt này) đều tái tạo số liệu mới!
+      const bidirPool = genBidir(filterChapter, filterFormulaId);
+      const paramPool = genParam(filterChapter, filterFormulaId);
+
+      if (filterFormulaId) {
+        // Ôn riêng 1 công thức: đầy đủ Xuôi + Ngược + Đổi số liệu + câu tĩnh của công thức đó
+        pool = [...bidirPool, ...paramPool, ...staticPool];
+      } else if (filterTier === 'bidir') {
+        pool = bidirPool;
+      } else if (filterTier === '3') {
+        // Ưu tiên toàn bộ câu thế số động (đổi số mỗi lượt) + câu tier 3 tĩnh chưa trùng công thức
+        const paramFids = new Set(paramPool.map(q => q.formulaId));
+        const extraStaticT3 = staticPool.filter(q => q.tier === 3 && !paramFids.has(q.formulaId));
+        pool = [...paramPool, ...extraStaticT3];
+      } else if (filterTier === '4') {
+        const paramTraps = paramPool.filter(q => q.tier === 4);
+        const staticTraps = staticPool.filter(q => q.tier === 4);
+        pool = [...staticTraps, ...paramTraps];
+      } else if (filterTier === '2') {
+        pool = staticPool.filter(q => q.tier === 2);
+      } else if (filterTier === '1') {
+        pool = [...bidirPool, ...staticPool.filter(q => q.tier === 1)];
+      } else {
+        // filterTier === 'all'
+        if (filterChapter !== 'all') {
+          // Chọn 1 chương cụ thể: đầy đủ 100% Xuôi + Ngược + Đổi số liệu mới + câu bản chất/bẫy của chương!
+          const paramFids = new Set(paramPool.map(q => q.formulaId));
+          const nonDupStatic = staticPool.filter(q => !(q.tier === 3 && paramFids.has(q.formulaId)));
+          pool = [...bidirPool, ...paramPool, ...nonDupStatic];
+        } else {
+          // Toàn bộ 12 chương: kết hợp câu đổi số động 12 chương + câu tĩnh + 20 câu xuôi/ngược ngẫu nhiên
+          pool = [...paramPool, ...staticPool, ...shuffle(bidirPool).slice(0, 20)];
+        }
+      }
     } else if (mode === 'traps') {
-      pool = QUIZ_BANK.filter(q => q.tier === 4);
+      const paramTraps = genParam('all', null).filter(q => q.tier === 4);
+      pool = [...QUIZ_BANK.filter(q => q.tier === 4), ...paramTraps];
     } else if (mode === 'dynamic') {
-      pool = window.generateDynamicQuestions(12);
+      pool = window.generateDynamicQuestions(16);
     } else if (mode === 'exam') {
-      const staticPart = shuffle(QUIZ_BANK).slice(0, 14);
-      const dynPart = window.generateDynamicQuestions(6);
+      const staticPart = shuffle(QUIZ_BANK).slice(0, 12);
+      const dynPart = window.generateDynamicQuestions(8);
       pool = shuffle([...staticPart, ...dynPart]);
       examSecondsLeft = 20 * 60;
       examAnswers = [];
       startExamTimer();
     } else if (mode === 'review') {
-      pool = QUIZ_BANK.filter(q => profile.mistakes.includes(q.id));
+      const allBidir = genBidir('all', null);
+      const allKnown = [...QUIZ_BANK, ...allBidir];
+      pool = allKnown.filter(q => profile.mistakes.includes(q.id));
     }
 
     queue = ($('#shuffle').checked && mode !== 'exam') ? shuffle(pool) : [...pool];
@@ -746,7 +785,12 @@
 
     const tierInfo = TIERS[q.tier] || { badge: 'QUIZ' };
     const badgeEl = $('#questionBadge');
-    badgeEl.textContent = q.dynamic ? `CH.${q.chapter} · ĐỘNG` : `CH.${q.chapter} · ${tierInfo.badge}`;
+    const dirTag = q.direction === 'forward' ? 'NHỚ XUÔI' : q.direction === 'reverse' ? 'NHỚ NGƯỢC' : null;
+    badgeEl.textContent = q.dynamic
+      ? `CH.${q.chapter} · ĐỔI SỐ`
+      : dirTag
+        ? `CH.${q.chapter} · ${dirTag}`
+        : `CH.${q.chapter} · ${tierInfo.badge}`;
     badgeEl.className = 'tierTag' + (q.dynamic ? ' dynamic' : q.tier === 4 ? ' tier4' : '');
 
     // Prepare options (shuffle if enabled)
@@ -982,13 +1026,14 @@
     $('#setList').innerHTML = CHAPTERS.map(ch => {
       const chFormulas = FORMULAS.filter(f => f.chapter === ch.id);
       const chDone = chFormulas.filter(f => (profile.mastered[f.id]?.c || 0) > 0).length;
-      const chQuizzes = QUIZ_BANK.filter(q => q.chapter === ch.id).length;
+      const chParamCount = (window.generateChapterParametricQuestions ? window.generateChapterParametricQuestions(ch.id).length : 0);
+      const chTotalQ = chFormulas.length * 2 + chParamCount + QUIZ_BANK.filter(q => q.chapter === ch.id && q.tier !== 3).length;
       return `
         <button type="button" class="studyDeck" data-open-ch="${ch.id}">
           <span class="studyDeckFace">
             <span class="studyDeckCover mathCover">${renderRichText(ch.code)}</span>
             <strong>${esc(ch.short)}</strong>
-            <small>${chFormulas.length} công thức · ${chQuizzes} quiz</small>
+            <small>${chFormulas.length} công thức · ${chTotalQ} quiz</small>
             <span class="tilebadge">${chDone}/${chFormulas.length} đã nhớ</span>
           </span>
         </button>
@@ -1039,7 +1084,6 @@
       const statusBadge = m?.c > 0
         ? `<span class="tilebadge" style="background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)">✓ Đã nhớ (${m.c}/${m.n})</span>`
         : `<span class="tilebadge">Chưa luyện</span>`;
-      const hasQuiz = QUIZ_BANK.some(x => x.formulaId === f.id);
       return `
         <article class="formulaCard">
           <div class="fcTop">
@@ -1056,7 +1100,7 @@
           ${f.trap ? `<div class="fcTrap"><b>⚡ Bẫy HUST:</b> ${renderRichText(f.trap)}</div>` : ''}
           <div class="fcFoot">
             <small class="caption">${(f.tags || []).map(t => '#' + t).join(' ')}</small>
-            ${hasQuiz ? `<button type="button" class="secondary" data-practice-formula="${esc(f.id)}">Luyện Quiz ›</button>` : ''}
+            <button type="button" class="secondary" data-practice-formula="${esc(f.id)}">⇄ Luyện Quiz ›</button>
           </div>
         </article>
       `;
@@ -1124,14 +1168,12 @@
     $$('#progressPanel [data-jp]').forEach(btn => {
       btn.onclick = () => {
         const fid = btn.dataset.jp;
-        const hasQuiz = QUIZ_BANK.some(q => q.formulaId === fid);
-        if (hasQuiz) {
-          const f = FORMULAS.find(x => x.id === fid);
-          setMode('quiz', { formulaId: fid, customTitle: `Ôn riêng · ${f.title}` });
-        } else {
-          $('#vaultSearch').value = FORMULAS.find(x => x.id === fid)?.title || '';
-          setMode('vault');
-        }
+        const f = FORMULAS.find(x => x.id === fid);
+        setMode('quiz', {
+          formulaId: fid,
+          customTitle: f ? `Ôn riêng · ${f.title}` : 'Ôn công thức',
+          customSub: 'Đầy đủ Xuôi & Ngược + Thế số đổi số liệu cho công thức này.'
+        });
       };
     });
   }
