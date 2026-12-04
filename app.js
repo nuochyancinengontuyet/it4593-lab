@@ -76,6 +76,22 @@
     return `<code>${esc(latex)}</code>`;
   }
 
+  // Render prose with inline LaTeX ($...$) and display LaTeX ($$...$$)
+  function renderRichText(text) {
+    const raw = String(text ?? '');
+    if (!raw.includes('$')) return esc(raw);
+    const parts = raw.split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g);
+    return parts.map(part => {
+      if (part.startsWith('$$') && part.endsWith('$$') && part.length > 4) {
+        return renderMathHTML(part.slice(2, -2), true);
+      }
+      if (part.startsWith('$') && part.endsWith('$') && part.length > 2) {
+        return renderMathHTML(part.slice(1, -1), false);
+      }
+      return esc(part);
+    }).join('');
+  }
+
   // ================= LOCAL STORAGE, PROFILES & FIREBASE SYNC =================
   const STORE = 'it4593-lab-v1:';
   const DEFAULT_FIREBASE_CONFIG = {
@@ -708,7 +724,7 @@
 
     $('#body').innerHTML = `
       <div class="questionBox">
-        <h2>${esc(q.prompt)}</h2>
+        <h2>${renderRichText(q.prompt)}</h2>
         ${mathStage}
       </div>
       <div id="hintSlot"></div>
@@ -716,7 +732,7 @@
         ${currentOptions.map((opt, i) => `
           <button type="button" class="option" data-idx="${i}">
             <span class="answerLetter">${letters[i]}</span>
-            <span class="optBody">${opt.latex ? renderMathHTML(opt.latex, false) : esc(opt.text)}</span>
+            <span class="optBody">${opt.latex ? renderMathHTML(opt.latex, false) : renderRichText(opt.text)}</span>
           </button>
         `).join('')}
       </div>
@@ -735,7 +751,7 @@
     if (locked || hintShown || !queue[pos] || mode === 'exam') return;
     hintShown = true;
     const h = queue[pos].hint || 'Hãy để ý đơn vị và hệ số đặc trưng của công thức!';
-    $('#hintSlot').innerHTML = `<div class="hintBanner"><b>💡 Gợi ý:</b> ${esc(h)}</div>`;
+    $('#hintSlot').innerHTML = `<div class="hintBanner"><b>💡 Gợi ý:</b> ${renderRichText(h)}</div>`;
   }
 
   function handleAnswer(chosenIdx) {
@@ -799,9 +815,9 @@
     $('#feedbackSlot').innerHTML = `
       <div class="feedback3 ${isCorrect ? '' : 'bad'}">
         <div class="fbHead">${isCorrect ? '✓ Chính xác!' : '✕ Chưa đúng — Đọc 3 dòng này để nhớ luôn:'}</div>
-        <div class="fbRow"><b>1. Vì sao đúng:</b> ${esc(fb.why || '')}</div>
-        <div class="fbRow"><b>2. Bẫy cần né:</b> ${esc(fb.trap || '')}</div>
-        <div class="fbRow"><b>3. Mẹo nhớ 5 giây:</b> ${esc(fb.hook || '')}</div>
+        <div class="fbRow"><b>1. Vì sao đúng:</b> ${renderRichText(fb.why || '')}</div>
+        <div class="fbRow"><b>2. Bẫy cần né:</b> ${renderRichText(fb.trap || '')}</div>
+        <div class="fbRow"><b>3. Mẹo nhớ 5 giây:</b> ${renderRichText(fb.hook || '')}</div>
       </div>
     `;
 
@@ -851,9 +867,9 @@
             <h3 style="margin-top:18px">Xem lại nhanh các câu sai</h3>
             ${examAnswers.filter(a => !a.isCorrect).map(a => `
               <div class="feedback3 bad" style="margin-top:10px">
-                <div class="fbHead">Ch.${a.q.chapter} · ${esc(a.q.prompt)}</div>
-                <div class="fbRow"><b>Vì sao đúng:</b> ${esc(a.q.feedback?.why || '')}</div>
-                <div class="fbRow"><b>Mẹo nhớ:</b> ${esc(a.q.feedback?.hook || '')}</div>
+                <div class="fbHead">Ch.${a.q.chapter} · ${renderRichText(a.q.prompt)}</div>
+                <div class="fbRow"><b>Vì sao đúng:</b> ${renderRichText(a.q.feedback?.why || '')}</div>
+                <div class="fbRow"><b>Mẹo nhớ:</b> ${renderRichText(a.q.feedback?.hook || '')}</div>
               </div>
             `).join('')}
           ` : ''}
@@ -996,14 +1012,14 @@
             <span class="fcCh">Chương ${f.chapter}</span>
             ${statusBadge}
           </div>
-          <h3 class="fcTitle">${esc(f.title)}</h3>
+          <h3 class="fcTitle">${renderRichText(f.title)}</h3>
           <div class="fcMath ${blindMode ? 'blind' : ''}" data-reveal-math title="Bấm để xem/che công thức">
             ${renderMathHTML(f.latex, true)}
           </div>
-          <div class="fcMeta"><b>Biến &amp; Đơn vị:</b> ${esc(f.vars)}</div>
-          <div class="fcMeta"><b>Bản chất 1 câu:</b> ${esc(f.intuition)}</div>
-          <div class="fcMeta"><b>Mẹo nhớ 5 giây:</b> ${esc(f.hook)}</div>
-          ${f.trap ? `<div class="fcTrap"><b>⚡ Bẫy HUST:</b> ${esc(f.trap)}</div>` : ''}
+          <div class="fcMeta"><b>Biến &amp; Đơn vị:</b> ${renderRichText(f.vars)}</div>
+          <div class="fcMeta"><b>Bản chất 1 câu:</b> ${renderRichText(f.intuition)}</div>
+          <div class="fcMeta"><b>Mẹo nhớ 5 giây:</b> ${renderRichText(f.hook)}</div>
+          ${f.trap ? `<div class="fcTrap"><b>⚡ Bẫy HUST:</b> ${renderRichText(f.trap)}</div>` : ''}
           <div class="fcFoot">
             <small class="caption">${(f.tags || []).map(t => '#' + t).join(' ')}</small>
             ${hasQuiz ? `<button type="button" class="secondary" data-practice-formula="${esc(f.id)}">Luyện Quiz ›</button>` : ''}

@@ -722,3 +722,29 @@ html[data-wallpaper] .fcMath { background: var(--glass-control); border-color: v
   display: inline-flex; align-items: center; gap: 6px;
   font-variant-numeric: tabular-nums; font-weight: 800; color: var(--accent);
 }
+
+/* Crisp inline KaTeX spacing inside prose, options, feedback, and cards */
+.questionBox h2 .katex,
+.feedback3 .fbRow .katex,
+.hintBanner .katex,
+.fcMeta .katex,
+.fcTrap .katex,
+.opts .optBody .katex {
+  font-size: 1.06em;
+  padding: 0 2px;
+}
+.questionBox h2,
+.feedback3 .fbRow,
+.hintBanner,
+.fcMeta,
+.fcTrap {
+  line-height: 1.75;
+}
+.feedback3 .katex-display,
+.questionBox .katex-display,
+.fcMeta .katex-display {
+  margin: 8px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 0;
+}
