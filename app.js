@@ -76,10 +76,20 @@
     return `<code>${esc(latex)}</code>`;
   }
 
-  // ================= LOCAL STORAGE & PROFILES =================
+  // ================= LOCAL STORAGE, PROFILES & FIREBASE SYNC =================
   const STORE = 'it4593-lab-v1:';
+  const DEFAULT_FIREBASE_CONFIG = {
+    apiKey: "AIzaSyA5f87dViHuyIEqikIY7h4nwJEABcGl5zM",
+    authDomain: "kanji-lab0707.firebaseapp.com",
+    projectId: "kanji-lab0707",
+    storageBucket: "kanji-lab0707.firebasestorage.app",
+    messagingSenderId: "1010200816928",
+    appId: "1:1010200816928:web:1fd4443afebdae19eafb45",
+    measurementId: "G-19WSGWEB4R"
+  };
+
   const readLocal = (k, fb) => { try { return JSON.parse(localStorage.getItem(STORE + k)) ?? fb; } catch { return fb; } };
-  const writeLocal = (k, v) => { try { localStorage.setItem(STORE + k, JSON.stringify(v)); } catch {} };
+  const writeLocal = (k, v) => { try { localStorage.setItem(STORE + k, JSON.stringify(v)); return true; } catch { return false; } };
 
   const freshProfile = () => ({
     mistakes: [],       // question IDs answered wrong
@@ -88,22 +98,271 @@
     totalAnswered: 0,
     totalCorrect: 0,
     bestStreak: 0,
-    updatedAt: Date.now()
+    updatedAt: 0
   });
 
   let profiles = readLocal('profiles', [{ id: 'guest', name: 'Khách' }]);
   if (!Array.isArray(profiles) || !profiles.length) profiles = [{ id: 'guest', name: 'Khách' }];
   let activeProfileId = readLocal('activeProfile', profiles[0].id);
-  let profile = { ...freshProfile(), ...readLocal('profile:' + activeProfileId, freshProfile()) };
+  let activeKey = 'profile:' + activeProfileId;
+  let profile = { ...freshProfile(), ...readLocal(activeKey, freshProfile()) };
+
+  // Firebase cloud state
+  let cloud = null;
+  let cloudUser = null;
+  let cloudReady = false;
+  let cloudBusy = false;
+  let cloudStatus = '';
+  let loginPending = false;
+  let pendingFacebook = null;
+  let saveTimer = null;
+
+  function linkNotice(msg) {
+    const el = $('#linkNotice');
+    if (!el) return;
+    el.textContent = msg;
+    el.hidden = !msg;
+  }
+
+  function canLinkFacebook(user) {
+    return !!user?.providerData?.some(p => p.providerId === 'google.com')
+      && !user.providerData.some(p => p.providerId === 'facebook.com');
+  }
+
+  function sanitizeProfile(p) {
+    const base = freshProfile();
+    if (!p || typeof p !== 'object') return base;
+    return {
+      mistakes: Array.isArray(p.mistakes) ? [...new Set(p.mistakes.filter(x => typeof x === 'string'))] : [],
+      mastered: p.mastered && typeof p.mastered === 'object' ? p.mastered : {},
+      qHistory: p.qHistory && typeof p.qHistory === 'object' ? p.qHistory : {},
+      totalAnswered: Number(p.totalAnswered) || 0,
+      totalCorrect: Number(p.totalCorrect) || 0,
+      bestStreak: Number(p.bestStreak) || 0,
+      updatedAt: Number(p.updatedAt) || 0
+    };
+  }
 
   function saveProfile() {
     profile.updatedAt = Date.now();
-    writeLocal('profile:' + activeProfileId, profile);
+    if (!writeLocal(activeKey, profile)) {
+      cloudStatus = 'Không thể lưu vào bộ nhớ trình duyệt.';
+      updateAccountUI();
+    }
+    if (cloudUser && cloudReady && activeKey === 'cloud:' + cloudUser.uid) {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(pushCloud, 500);
+    }
+  }
+
+  async function pushCloud() {
+    if (!cloudUser || !cloudReady || !cloud) return;
+    const u = cloudUser;
+    // Lưu ở subcollection riêng users/{uid}/it4593/progress để KHÔNG đụng vào dữ liệu web tiếng Nhật
+    const ref = cloud.db.doc(cloud.firestore, 'users', u.uid, 'it4593', 'progress');
+    const state = JSON.parse(JSON.stringify(profile));
+    try {
+      await cloud.db.setDoc(ref, { state });
+      if (cloudUser?.uid === u.uid) {
+        cloudStatus = 'Đã đồng bộ lên Cloud lúc ' + new Date().toLocaleTimeString('vi-VN');
+        updateAccountUI();
+      }
+    } catch (e) {
+      console.error('Lỗi đồng bộ Firebase IT4593:', e);
+      if (cloudUser?.uid === u.uid) {
+        cloudStatus = e.code === 'permission-denied'
+          ? 'Chưa có quyền Firestore cho subcollection it4593. Kiểm tra Rules: match /users/{uid}/{document=**}.'
+          : 'Lỗi đồng bộ: ' + (e.message || e.code);
+        updateAccountUI();
+      }
+    }
+  }
+
+  async function connectFirebase(cfg) {
+    if (cloud) return cloud;
+    const [appMod, authMod, dbMod] = await Promise.all([
+      import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'),
+      import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js'),
+      import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js')
+    ]);
+    const fbApp = appMod.initializeApp(cfg, 'it4593-lab');
+    cloud = {
+      auth: authMod,
+      db: dbMod,
+      instance: authMod.getAuth(fbApp),
+      firestore: dbMod.getFirestore(fbApp)
+    };
+    authMod.onAuthStateChanged(cloud.instance, async u => {
+      clearTimeout(saveTimer);
+      cloudUser = u;
+      cloudReady = false;
+      cloudBusy = !!u;
+      if (!u) {
+        cloudBusy = false;
+        cloudStatus = 'Đang dùng hồ sơ trên thiết bị.';
+        activeKey = 'profile:' + activeProfileId;
+        profile = sanitizeProfile(readLocal(activeKey, freshProfile()));
+        updateAccountUI();
+        setMode(mode);
+        return;
+      }
+      const key = 'cloud:' + u.uid;
+      cloudStatus = 'Đang tải tiến độ IT4593 từ Cloud…';
+      updateAccountUI();
+      try {
+        const ref = dbMod.doc(cloud.firestore, 'users', u.uid, 'it4593', 'progress');
+        const snap = await dbMod.getDoc(ref);
+        if (cloudUser?.uid !== u.uid) return;
+        const local = sanitizeProfile(readLocal(key, freshProfile()));
+        const guestLocal = sanitizeProfile(readLocal('profile:' + activeProfileId, freshProfile()));
+        const remote = snap.exists() ? sanitizeProfile(snap.data().state) : null;
+
+        // Chọn bản mới nhất giữa Cloud, cache Cloud cục bộ, hoặc tiến độ khách vừa học
+        let chosen = local;
+        if (remote && remote.updatedAt >= chosen.updatedAt) chosen = remote;
+        if (!remote && guestLocal.totalAnswered > chosen.totalAnswered) chosen = guestLocal;
+
+        activeKey = key;
+        profile = chosen;
+        cloudReady = true;
+        cloudBusy = false;
+        cloudStatus = 'Đã đăng nhập · Tự động đồng bộ tiến độ.';
+        writeLocal(activeKey, profile);
+        if (!snap.exists() || profile.updatedAt > (remote?.updatedAt || 0)) {
+          pushCloud();
+        }
+        updateAccountUI();
+        setMode(mode);
+      } catch (e) {
+        if (cloudUser?.uid !== u.uid) return;
+        activeKey = key;
+        cloudBusy = false;
+        cloudReady = true;
+        profile = sanitizeProfile(readLocal(key, freshProfile()));
+        cloudStatus = e.code === 'permission-denied'
+          ? 'Đã đăng nhập nhưng Firestore chặn subcollection users/{uid}/it4593/progress. Hãy cập nhật Firestore Rules.'
+          : 'Không tải được dữ liệu Cloud. Đang dùng bản lưu cục bộ.';
+        updateAccountUI();
+        setMode(mode);
+      }
+    });
+    return cloud;
+  }
+
+  async function loginWith(name) {
+    if (loginPending || cloudUser || cloudBusy) return;
+    const cfg = readLocal('firebase-config', null) || DEFAULT_FIREBASE_CONFIG;
+    if (!cfg) {
+      cloudStatus = 'Hãy cấu hình Firebase trước khi đăng nhập.';
+      updateAccountUI();
+      return;
+    }
+    const pending = name === 'Google' && pendingFacebook?.expires > Date.now() ? pendingFacebook : null;
+    pendingFacebook = null;
+    linkNotice('');
+    loginPending = true;
+    cloudStatus = 'Đang mở cửa sổ đăng nhập ' + name + '…';
+    updateAccountUI();
+    try {
+      const c = cloud || await connectFirebase(cfg);
+      const provider = name === 'Facebook'
+        ? new c.auth.FacebookAuthProvider()
+        : new c.auth.GoogleAuthProvider();
+      if (pending) provider.setCustomParameters({ login_hint: pending.email, prompt: 'select_account' });
+      const { user } = await c.auth.signInWithPopup(c.instance, provider);
+      if (pending) {
+        if (user.email?.trim().toLowerCase() !== pending.email.toLowerCase()) {
+          linkNotice('Bạn đã vào hồ sơ Google khác. Facebook chưa được liên kết.');
+          return;
+        }
+        try {
+          await c.auth.linkWithCredential(user, pending.credential);
+          linkNotice('Đã liên kết Facebook với hồ sơ Google này.');
+        } catch {
+          linkNotice('Đã đăng nhập Google. Bấm “Liên kết Facebook” để thử lại.');
+        }
+      }
+    } catch (error) {
+      if (name === 'Facebook' && error.code === 'auth/account-exists-with-different-credential') {
+        const credential = cloud.auth.FacebookAuthProvider.credentialFromError(error);
+        const email = error.customData?.email?.trim();
+        if (credential && email) pendingFacebook = { credential, email, expires: Date.now() + 300000 };
+        linkNotice('Email này đã đăng ký bằng Google. Hãy bấm “Đăng nhập với Google” để liên kết.');
+        cloudStatus = 'Email này đã có hồ sơ học tập.';
+        return;
+      }
+      const messages = {
+        'auth/operation-not-allowed': 'Chưa bật đăng nhập ' + name + ' trong Firebase.',
+        'auth/popup-blocked': 'Trình duyệt đã chặn cửa sổ bật lên. Hãy cho phép popup rồi thử lại.',
+        'auth/popup-closed-by-user': 'Bạn đã đóng cửa sổ đăng nhập.',
+        'auth/unauthorized-domain': 'Tên miền này chưa được thêm vào Authorized domains trong Firebase Auth.',
+        'auth/account-exists-with-different-credential': 'Email này đã dùng phương thức đăng nhập khác.'
+      };
+      cloudStatus = messages[error.code] || ('Chưa đăng nhập được bằng ' + name + '. Thử lại sau.');
+    } finally {
+      loginPending = false;
+      updateAccountUI();
+    }
+  }
+
+  async function linkFacebookToProfile() {
+    const user = cloud?.instance?.currentUser;
+    if (!canLinkFacebook(user) || loginPending || cloudBusy) return;
+    loginPending = true;
+    updateAccountUI();
+    try {
+      await cloud.auth.linkWithPopup(user, new cloud.auth.FacebookAuthProvider());
+      linkNotice('Đã liên kết Facebook với hồ sơ này.');
+    } catch (error) {
+      linkNotice(error.code === 'auth/credential-already-in-use'
+        ? 'Facebook này đã liên kết với hồ sơ khác.'
+        : 'Chưa liên kết được Facebook. Hãy thử lại.');
+    } finally {
+      loginPending = false;
+      updateAccountUI();
+    }
+  }
+
+  async function logoutAccount() {
+    if (!cloud || loginPending) return;
+    pendingFacebook = null;
+    linkNotice('');
+    clearTimeout(saveTimer);
+    if (cloudReady) await pushCloud();
+    await cloud.auth.signOut(cloud.instance);
+  }
+
+  function saveFirebaseConfig() {
+    try {
+      const cfg = JSON.parse($('#firebaseJson').value);
+      if (!cfg || typeof cfg !== 'object' || !cfg.apiKey || !cfg.authDomain || !cfg.projectId || !cfg.appId) throw Error();
+      if (cfg.private_key || cfg.client_email || cfg.type === 'service_account') throw Error();
+      writeLocal('firebase-config', cfg);
+      cloudStatus = cloud
+        ? 'Đã lưu cấu hình mới. Tải lại trang để áp dụng.'
+        : 'Đã lưu cấu hình Firebase. Bấm Đăng nhập với Google để bắt đầu.';
+      updateAccountUI();
+    } catch {
+      cloudStatus = 'Cấu hình JSON không hợp lệ (cần apiKey, authDomain, projectId, appId).';
+      updateAccountUI();
+    }
   }
 
   function updateAccountUI() {
-    const p = profiles.find(x => x.id === activeProfileId) || profiles[0];
-    $('#accountButton').innerHTML = `<span class="avatar">✦</span> Hồ sơ · ${esc(p.name)}`;
+    const label = cloudUser
+      ? (cloudUser.displayName || cloudUser.email || 'Tài khoản')
+      : (profiles.find(x => x.id === activeProfileId)?.name || 'Khách');
+    $('#accountButton').innerHTML = `<span class="avatar">✦</span> Hồ sơ · ${esc(label)}`;
+    $('#accountStatus').textContent = cloudStatus || (cloudUser ? 'Đã đăng nhập · Đồng bộ Cloud.' : 'Đang dùng hồ sơ trên thiết bị.');
+    $('#localAccount')?.classList.toggle('hidden', !!cloudUser || cloudBusy);
+    $('#googleLogin')?.classList.toggle('hidden', !!cloudUser);
+    $('#facebookLogin')?.classList.toggle('hidden', !!cloudUser);
+    $('#googleLogout')?.classList.toggle('hidden', !cloudUser);
+    if ($('#googleLogin')) $('#googleLogin').disabled = cloudBusy || loginPending;
+    if ($('#facebookLogin')) $('#facebookLogin').disabled = cloudBusy || loginPending;
+    $('#linkFacebook')?.classList.toggle('hidden', !canLinkFacebook(cloudUser));
+    if ($('#linkFacebook')) $('#linkFacebook').disabled = cloudBusy || loginPending;
+
     const sel = $('#profileSelect');
     if (sel) {
       sel.innerHTML = profiles.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
@@ -831,15 +1090,26 @@
   const accDialog = $('#accountDialog');
   $('#accountButton').onclick = () => { updateAccountUI(); accDialog.showModal(); };
   $('#closeAccount').onclick = () => accDialog.close();
+  accDialog.addEventListener('close', () => { pendingFacebook = null; linkNotice(''); });
+
+  $('#googleLogin').onclick = () => loginWith('Google');
+  $('#facebookLogin').onclick = () => loginWith('Facebook');
+  $('#googleLogout').onclick = logoutAccount;
+  $('#linkFacebook').onclick = linkFacebookToProfile;
+  $('#saveConfig').onclick = saveFirebaseConfig;
+
   $('#profileSelect').onchange = e => {
+    if (cloudUser || cloudBusy) return;
     activeProfileId = e.target.value;
     writeLocal('activeProfile', activeProfileId);
-    profile = { ...freshProfile(), ...readLocal('profile:' + activeProfileId, freshProfile()) };
+    activeKey = 'profile:' + activeProfileId;
+    profile = sanitizeProfile(readLocal(activeKey, freshProfile()));
     updateAccountUI();
     setMode(mode);
   };
   $('#localForm').onsubmit = e => {
     e.preventDefault();
+    if (cloudUser || cloudBusy) return;
     const name = $('#profileName').value.trim();
     if (!name) return;
     const id = 'p_' + Date.now().toString(36);
@@ -847,6 +1117,7 @@
     writeLocal('profiles', profiles);
     activeProfileId = id;
     writeLocal('activeProfile', id);
+    activeKey = 'profile:' + id;
     profile = freshProfile();
     saveProfile();
     $('#profileName').value = '';
@@ -857,9 +1128,27 @@
     const blob = new Blob([JSON.stringify({ profiles, activeProfileId, profile }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `it4593-lab-backup-${activeProfileId}.json`;
+    a.download = `it4593-lab-backup-${cloudUser ? 'cloud' : activeProfileId}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
+  };
+  $('#importDataBtn').onclick = () => $('#importFileInput').click();
+  $('#importFileInput').onchange = async e => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const incoming = sanitizeProfile(parsed.profile || parsed);
+      profile = incoming;
+      saveProfile();
+      cloudStatus = 'Đã nhập tiến độ từ file JSON thành công!';
+      updateAccountUI();
+      setMode(mode);
+    } catch {
+      cloudStatus = 'File JSON không hợp lệ.';
+      updateAccountUI();
+    }
   };
   $('#resetProgressBtn').onclick = () => {
     if (!confirm('Xóa toàn bộ tiến độ của hồ sơ hiện tại?')) return;
@@ -881,6 +1170,16 @@
   initSelects();
   updateAccountUI();
   setMode('home');
+
+  // Auto-connect Firebase to restore existing signed-in session
+  const fbCfg = readLocal('firebase-config', null) || DEFAULT_FIREBASE_CONFIG;
+  if (fbCfg) {
+    $('#firebaseJson').value = JSON.stringify(fbCfg, null, 2);
+    connectFirebase(fbCfg).catch(() => {
+      cloudStatus = 'Không kết nối được Firebase (đang học offline).';
+      updateAccountUI();
+    });
+  }
 
   // Re-render once KaTeX finishes loading if deferred script arrived later
   window.addEventListener('load', () => {
