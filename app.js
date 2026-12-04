@@ -125,6 +125,7 @@
 
   // Firebase cloud state
   let cloud = null;
+  let cloudPromise = null;
   let cloudUser = null;
   let cloudReady = false;
   let cloudBusy = false;
@@ -196,77 +197,98 @@
 
   async function connectFirebase(cfg) {
     if (cloud) return cloud;
-    const [appMod, authMod, dbMod] = await Promise.all([
-      import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'),
-      import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js'),
-      import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js')
-    ]);
-    const fbApp = appMod.initializeApp(cfg, 'it4593-lab');
-    cloud = {
-      auth: authMod,
-      db: dbMod,
-      instance: authMod.getAuth(fbApp),
-      firestore: dbMod.getFirestore(fbApp)
-    };
-    authMod.onAuthStateChanged(cloud.instance, async u => {
-      clearTimeout(saveTimer);
-      cloudUser = u;
-      cloudReady = false;
-      cloudBusy = !!u;
-      if (!u) {
-        cloudBusy = false;
-        cloudStatus = 'Đang dùng hồ sơ trên thiết bị.';
-        activeKey = 'profile:' + activeProfileId;
-        profile = sanitizeProfile(readLocal(activeKey, freshProfile()));
-        updateAccountUI();
-        setMode(mode);
-        return;
-      }
-      const key = 'cloud:' + u.uid;
-      cloudStatus = 'Đang tải tiến độ IT4593 từ Cloud…';
-      updateAccountUI();
-      try {
-        const ref = dbMod.doc(cloud.firestore, 'users', u.uid, 'it4593', 'progress');
-        const snap = await dbMod.getDoc(ref);
-        if (cloudUser?.uid !== u.uid) return;
-        const local = sanitizeProfile(readLocal(key, freshProfile()));
-        const guestLocal = sanitizeProfile(readLocal('profile:' + activeProfileId, freshProfile()));
-        const remote = snap.exists() ? sanitizeProfile(snap.data().state) : null;
-
-        // Chọn bản mới nhất giữa Cloud, cache Cloud cục bộ, hoặc tiến độ khách vừa học
-        let chosen = local;
-        if (remote && remote.updatedAt >= chosen.updatedAt) chosen = remote;
-        if (!remote && guestLocal.totalAnswered > chosen.totalAnswered) chosen = guestLocal;
-
-        activeKey = key;
-        profile = chosen;
-        cloudReady = true;
-        cloudBusy = false;
-        cloudStatus = 'Đã đăng nhập · Tự động đồng bộ tiến độ.';
-        writeLocal(activeKey, profile);
-        if (!snap.exists() || profile.updatedAt > (remote?.updatedAt || 0)) {
-          pushCloud();
+    if (cloudPromise) return cloudPromise;
+    cloudPromise = (async () => {
+      const [appMod, authMod, dbMod] = await Promise.all([
+        import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'),
+        import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js'),
+        import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js')
+      ]);
+      const existing = appMod.getApps().find(a => a.name === 'it4593-lab');
+      const fbApp = existing || appMod.initializeApp(cfg, 'it4593-lab');
+      cloud = {
+        auth: authMod,
+        db: dbMod,
+        instance: authMod.getAuth(fbApp),
+        firestore: dbMod.getFirestore(fbApp)
+      };
+      // Catch redirect login result if fallback redirect was used
+      authMod.getRedirectResult(cloud.instance).catch(err => {
+        if (err && err.code) {
+          console.error('Firebase redirect error:', err);
+          cloudStatus = 'Lỗi đăng nhập (' + err.code + ').';
+          updateAccountUI();
         }
+      });
+      authMod.onAuthStateChanged(cloud.instance, async u => {
+        clearTimeout(saveTimer);
+        cloudUser = u;
+        cloudReady = false;
+        cloudBusy = !!u;
+        if (!u) {
+          cloudBusy = false;
+          cloudStatus = 'Đang dùng hồ sơ trên thiết bị.';
+          activeKey = 'profile:' + activeProfileId;
+          profile = sanitizeProfile(readLocal(activeKey, freshProfile()));
+          updateAccountUI();
+          setMode(mode);
+          return;
+        }
+        const key = 'cloud:' + u.uid;
+        cloudStatus = 'Đang tải tiến độ IT4593 từ Cloud…';
         updateAccountUI();
-        setMode(mode);
-      } catch (e) {
-        if (cloudUser?.uid !== u.uid) return;
-        activeKey = key;
-        cloudBusy = false;
-        cloudReady = true;
-        profile = sanitizeProfile(readLocal(key, freshProfile()));
-        cloudStatus = e.code === 'permission-denied'
-          ? 'Đã đăng nhập nhưng Firestore chặn subcollection users/{uid}/it4593/progress. Hãy cập nhật Firestore Rules.'
-          : 'Không tải được dữ liệu Cloud. Đang dùng bản lưu cục bộ.';
-        updateAccountUI();
-        setMode(mode);
-      }
+        try {
+          const ref = dbMod.doc(cloud.firestore, 'users', u.uid, 'it4593', 'progress');
+          const snap = await dbMod.getDoc(ref);
+          if (cloudUser?.uid !== u.uid) return;
+          const local = sanitizeProfile(readLocal(key, freshProfile()));
+          const guestLocal = sanitizeProfile(readLocal('profile:' + activeProfileId, freshProfile()));
+          const remote = snap.exists() ? sanitizeProfile(snap.data().state) : null;
+
+          // Chọn bản mới nhất giữa Cloud, cache Cloud cục bộ, hoặc tiến độ khách vừa học
+          let chosen = local;
+          if (remote && remote.updatedAt >= chosen.updatedAt) chosen = remote;
+          if (!remote && guestLocal.totalAnswered > chosen.totalAnswered) chosen = guestLocal;
+
+          activeKey = key;
+          profile = chosen;
+          cloudReady = true;
+          cloudBusy = false;
+          cloudStatus = 'Đã đăng nhập · Tự động đồng bộ tiến độ.';
+          writeLocal(activeKey, profile);
+          if (!snap.exists() || profile.updatedAt > (remote?.updatedAt || 0)) {
+            pushCloud();
+          }
+          updateAccountUI();
+          setMode(mode);
+        } catch (e) {
+          if (cloudUser?.uid !== u.uid) return;
+          activeKey = key;
+          cloudBusy = false;
+          cloudReady = true;
+          profile = sanitizeProfile(readLocal(key, freshProfile()));
+          cloudStatus = e.code === 'permission-denied'
+            ? 'Đã đăng nhập nhưng Firestore chặn subcollection users/{uid}/it4593/progress. Hãy cập nhật Firestore Rules.'
+            : 'Không tải được dữ liệu Cloud (' + (e.code || 'offline') + '). Đang dùng bản lưu cục bộ.';
+          updateAccountUI();
+          setMode(mode);
+        }
+      });
+      return cloud;
+    })().catch(err => {
+      cloudPromise = null;
+      throw err;
     });
-    return cloud;
+    return cloudPromise;
   }
 
   async function loginWith(name) {
     if (loginPending || cloudUser || cloudBusy) return;
+    if (location.protocol === 'file:') {
+      cloudStatus = 'Không thể đăng nhập Google/Facebook khi mở trực tiếp file (file://). Hãy mở qua GitHub Pages hoặc http://localhost.';
+      updateAccountUI();
+      return;
+    }
     const cfg = readLocal('firebase-config', null) || DEFAULT_FIREBASE_CONFIG;
     if (!cfg) {
       cloudStatus = 'Hãy cấu hình Firebase trước khi đăng nhập.';
@@ -285,20 +307,31 @@
         ? new c.auth.FacebookAuthProvider()
         : new c.auth.GoogleAuthProvider();
       if (pending) provider.setCustomParameters({ login_hint: pending.email, prompt: 'select_account' });
-      const { user } = await c.auth.signInWithPopup(c.instance, provider);
-      if (pending) {
-        if (user.email?.trim().toLowerCase() !== pending.email.toLowerCase()) {
-          linkNotice('Bạn đã vào hồ sơ Google khác. Facebook chưa được liên kết.');
+      try {
+        const { user } = await c.auth.signInWithPopup(c.instance, provider);
+        if (pending) {
+          if (user.email?.trim().toLowerCase() !== pending.email.toLowerCase()) {
+            linkNotice('Bạn đã vào hồ sơ Google khác. Facebook chưa được liên kết.');
+            return;
+          }
+          try {
+            await c.auth.linkWithCredential(user, pending.credential);
+            linkNotice('Đã liên kết Facebook với hồ sơ Google này.');
+          } catch {
+            linkNotice('Đã đăng nhập Google. Bấm “Liên kết Facebook” để thử lại.');
+          }
+        }
+      } catch (popupErr) {
+        if (popupErr.code === 'auth/popup-blocked' || popupErr.code === 'auth/cancelled-popup-request') {
+          cloudStatus = 'Popup bị chặn — đang chuyển hướng sang trang đăng nhập ' + name + '…';
+          updateAccountUI();
+          await c.auth.signInWithRedirect(c.instance, provider);
           return;
         }
-        try {
-          await c.auth.linkWithCredential(user, pending.credential);
-          linkNotice('Đã liên kết Facebook với hồ sơ Google này.');
-        } catch {
-          linkNotice('Đã đăng nhập Google. Bấm “Liên kết Facebook” để thử lại.');
-        }
+        throw popupErr;
       }
     } catch (error) {
+      console.error('Firebase login error:', error);
       if (name === 'Facebook' && error.code === 'auth/account-exists-with-different-credential') {
         const credential = cloud.auth.FacebookAuthProvider.credentialFromError(error);
         const email = error.customData?.email?.trim();
@@ -308,13 +341,14 @@
         return;
       }
       const messages = {
-        'auth/operation-not-allowed': 'Chưa bật đăng nhập ' + name + ' trong Firebase.',
+        'auth/operation-not-allowed': 'Chưa bật đăng nhập ' + name + ' trong Firebase Console.',
+        'auth/operation-not-supported-in-this-environment': 'Môi trường hiện tại không hỗ trợ đăng nhập (cần chạy qua http:// hoặc https://).',
         'auth/popup-blocked': 'Trình duyệt đã chặn cửa sổ bật lên. Hãy cho phép popup rồi thử lại.',
         'auth/popup-closed-by-user': 'Bạn đã đóng cửa sổ đăng nhập.',
-        'auth/unauthorized-domain': 'Tên miền này chưa được thêm vào Authorized domains trong Firebase Auth.',
+        'auth/unauthorized-domain': 'Tên miền ' + location.hostname + ' chưa được thêm vào Authorized domains trong Firebase Authentication!',
         'auth/account-exists-with-different-credential': 'Email này đã dùng phương thức đăng nhập khác.'
       };
-      cloudStatus = messages[error.code] || ('Chưa đăng nhập được bằng ' + name + '. Thử lại sau.');
+      cloudStatus = messages[error.code] || ('Chưa đăng nhập được bằng ' + name + ' (' + (error.code || error.message || 'lỗi mạng') + ').');
     } finally {
       loginPending = false;
       updateAccountUI();
