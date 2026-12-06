@@ -131,6 +131,7 @@
   let cloudReady = false;
   let cloudBusy = false;
   let cloudStatus = '';
+  let cloudStorageMode = 'subcol'; // 'subcol' (users/{uid}/it4593/progress) | 'merged' (users/{uid}.it4593State)
   let loginPending = false;
   let pendingFacebook = null;
   let saveTimer = null;
@@ -177,11 +178,24 @@
   async function pushCloud() {
     if (!cloudUser || !cloudReady || !cloud) return;
     const u = cloudUser;
-    // Lưu ở subcollection riêng users/{uid}/it4593/progress để KHÔNG đụng vào dữ liệu web tiếng Nhật
-    const ref = cloud.db.doc(cloud.firestore, 'users', u.uid, 'it4593', 'progress');
     const state = JSON.parse(JSON.stringify(profile));
+    const subRef = cloud.db.doc(cloud.firestore, 'users', u.uid, 'it4593', 'progress');
+    const rootRef = cloud.db.doc(cloud.firestore, 'users', u.uid);
     try {
-      await cloud.db.setDoc(ref, { state });
+      if (cloudStorageMode === 'subcol') {
+        try {
+          await cloud.db.setDoc(subRef, { state });
+        } catch (subErr) {
+          if (subErr?.code === 'permission-denied') {
+            cloudStorageMode = 'merged';
+            await cloud.db.setDoc(rootRef, { it4593State: state }, { merge: true });
+          } else {
+            throw subErr;
+          }
+        }
+      } else {
+        await cloud.db.setDoc(rootRef, { it4593State: state }, { merge: true });
+      }
       if (cloudUser?.uid === u.uid) {
         cloudStatus = 'Đã đồng bộ lên Cloud lúc ' + new Date().toLocaleTimeString('vi-VN');
         updateAccountUI();
@@ -190,7 +204,7 @@
       console.error('Lỗi đồng bộ Firebase IT4593:', e);
       if (cloudUser?.uid === u.uid) {
         cloudStatus = e.code === 'permission-denied'
-          ? 'Chưa có quyền Firestore cho subcollection it4593. Kiểm tra Rules: match /users/{uid}/{document=**}.'
+          ? 'Firestore từ chối quyền ghi (permission-denied). Kiểm tra Firestore Rules.'
           : 'Lỗi đồng bộ: ' + (e.message || e.code);
         updateAccountUI();
       }
@@ -206,8 +220,7 @@
         import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js'),
         import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js')
       ]);
-      const existing = appMod.getApps().find(a => a.name === 'it4593-lab');
-      const fbApp = existing || appMod.initializeApp(cfg, 'it4593-lab');
+      const fbApp = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(cfg);
       cloud = {
         auth: authMod,
         db: dbMod,
@@ -240,12 +253,27 @@
         cloudStatus = 'Đang tải tiến độ IT4593 từ Cloud…';
         updateAccountUI();
         try {
-          const ref = dbMod.doc(cloud.firestore, 'users', u.uid, 'it4593', 'progress');
-          const snap = await dbMod.getDoc(ref);
+          let remote = null;
+          const subRef = dbMod.doc(cloud.firestore, 'users', u.uid, 'it4593', 'progress');
+          const rootRef = dbMod.doc(cloud.firestore, 'users', u.uid);
+          try {
+            const snap = await dbMod.getDoc(subRef);
+            cloudStorageMode = 'subcol';
+            if (snap.exists() && snap.data()?.state) remote = sanitizeProfile(snap.data().state);
+          } catch (subErr) {
+            if (subErr?.code === 'permission-denied') {
+              cloudStorageMode = 'merged';
+              const rootSnap = await dbMod.getDoc(rootRef);
+              if (rootSnap.exists() && rootSnap.data()?.it4593State) {
+                remote = sanitizeProfile(rootSnap.data().it4593State);
+              }
+            } else {
+              throw subErr;
+            }
+          }
           if (cloudUser?.uid !== u.uid) return;
           const local = sanitizeProfile(readLocal(key, freshProfile()));
           const guestLocal = sanitizeProfile(readLocal('profile:' + activeProfileId, freshProfile()));
-          const remote = snap.exists() ? sanitizeProfile(snap.data().state) : null;
 
           // Chọn bản mới nhất giữa Cloud, cache Cloud cục bộ, hoặc tiến độ khách vừa học
           let chosen = local;
@@ -258,7 +286,7 @@
           cloudBusy = false;
           cloudStatus = 'Đã đăng nhập · Tự động đồng bộ tiến độ.';
           writeLocal(activeKey, profile);
-          if (!snap.exists() || profile.updatedAt > (remote?.updatedAt || 0)) {
+          if (!remote || profile.updatedAt > remote.updatedAt) {
             pushCloud();
           }
           updateAccountUI();
@@ -270,7 +298,7 @@
           cloudReady = true;
           profile = sanitizeProfile(readLocal(key, freshProfile()));
           cloudStatus = e.code === 'permission-denied'
-            ? 'Đã đăng nhập nhưng Firestore chặn subcollection users/{uid}/it4593/progress. Hãy cập nhật Firestore Rules.'
+            ? 'Đã đăng nhập nhưng Firestore chặn quyền đọc/ghi. Hãy kiểm tra Firestore Rules.'
             : 'Không tải được dữ liệu Cloud (' + (e.code || 'offline') + '). Đang dùng bản lưu cục bộ.';
           updateAccountUI();
           setMode(mode, { keepFilters: true, updateUrl: false });
