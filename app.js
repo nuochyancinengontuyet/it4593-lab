@@ -111,6 +111,7 @@
     mistakes: [],       // question IDs answered wrong
     mastered: {},       // formulaId -> { n, c }
     qHistory: {},       // questionId -> { n, c }
+    chapterRounds: {},  // "chId:tier" -> { queue, pos, score, answered, streak, sessionMissed, updatedAt }
     totalAnswered: 0,
     totalCorrect: 0,
     bestStreak: 0,
@@ -153,6 +154,7 @@
       mistakes: Array.isArray(p.mistakes) ? [...new Set(p.mistakes.filter(x => typeof x === 'string'))] : [],
       mastered: p.mastered && typeof p.mastered === 'object' ? p.mastered : {},
       qHistory: p.qHistory && typeof p.qHistory === 'object' ? p.qHistory : {},
+      chapterRounds: p.chapterRounds && typeof p.chapterRounds === 'object' ? p.chapterRounds : {},
       totalAnswered: Number(p.totalAnswered) || 0,
       totalCorrect: Number(p.totalCorrect) || 0,
       bestStreak: Number(p.bestStreak) || 0,
@@ -231,7 +233,7 @@
           activeKey = 'profile:' + activeProfileId;
           profile = sanitizeProfile(readLocal(activeKey, freshProfile()));
           updateAccountUI();
-          setMode(mode);
+          setMode(mode, { keepFilters: true, updateUrl: false });
           return;
         }
         const key = 'cloud:' + u.uid;
@@ -260,7 +262,7 @@
             pushCloud();
           }
           updateAccountUI();
-          setMode(mode);
+          setMode(mode, { keepFilters: true, updateUrl: false });
         } catch (e) {
           if (cloudUser?.uid !== u.uid) return;
           activeKey = key;
@@ -271,7 +273,7 @@
             ? 'Đã đăng nhập nhưng Firestore chặn subcollection users/{uid}/it4593/progress. Hãy cập nhật Firestore Rules.'
             : 'Không tải được dữ liệu Cloud (' + (e.code || 'offline') + '). Đang dùng bản lưu cục bộ.';
           updateAccountUI();
-          setMode(mode);
+          setMode(mode, { keepFilters: true, updateUrl: false });
         }
       });
       return cloud;
@@ -522,13 +524,72 @@
     $('#headerCount').textContent = `${FORMULAS.length} công thức · ${QUIZ_BANK.length}+ quiz`;
   }
 
-  // ================= NAVIGATION =================
+  // ================= NAVIGATION & HASH ROUTING =================
+  let returnTarget = 'home';
+
+  function pageHash(m, ch, tier, fid) {
+    const params = new URLSearchParams();
+    if (m === 'quiz') {
+      if (fid) params.set('formula', fid);
+      else {
+        if (ch && ch !== 'all') params.set('ch', ch);
+        if (tier && tier !== 'all') params.set('tier', tier);
+      }
+    }
+    const q = params.toString();
+    return '#/' + m + (q ? '?' + q : '');
+  }
+
+  function updateBackBar() {
+    const bar = $('#backBar');
+    const btn = $('#backBtn');
+    if (!bar || !btn) return;
+    if (mode === 'home') {
+      bar.classList.add('hidden');
+      return;
+    }
+    bar.classList.remove('hidden');
+    const labels = {
+      home: '← Về Trang chủ',
+      chapters: '← Về Bộ 12 Chương',
+      vault: '← Về Kho Công thức',
+      progress: '← Về Tiến độ'
+    };
+    const dest = (mode === 'quiz' && (filterChapter !== 'all' || filterFormulaId))
+      ? (returnTarget || 'chapters')
+      : 'home';
+    btn.textContent = labels[dest] || '← Quay lại';
+    btn.onclick = () => {
+      if (window.history.length > 1 && document.referrer === '' && location.hash) {
+        // Luôn điều hướng chắc chắn về màn hình cha
+        setMode(dest);
+      } else {
+        setMode(dest);
+      }
+    };
+  }
+
   function setMode(nextMode, opts = {}) {
     clearExamTimer();
+    const prevMode = mode;
     mode = nextMode;
     if (opts.chapter !== undefined) filterChapter = String(opts.chapter);
+    else if (nextMode === 'quiz' && opts.keepFilters !== true) filterChapter = 'all';
     if (opts.tier !== undefined) filterTier = String(opts.tier);
+    else if (nextMode === 'quiz' && opts.keepFilters !== true) filterTier = 'all';
     filterFormulaId = opts.formulaId || null;
+
+    if (opts.from) returnTarget = opts.from;
+    else if (['chapters', 'vault', 'progress', 'home'].includes(prevMode) && prevMode !== nextMode) {
+      returnTarget = prevMode;
+    }
+
+    if (opts.updateUrl !== false) {
+      const h = pageHash(mode, filterChapter, filterTier, filterFormulaId);
+      if (location.hash !== h) {
+        try { history.pushState(null, '', h); } catch { location.hash = h; }
+      }
+    }
 
     // Update active sidebar button
     $$('#mainMenu [data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
@@ -548,6 +609,8 @@
     $('#vaultTools').classList.toggle('hidden', mode !== 'vault');
     $('#vaultList').classList.toggle('hidden', mode !== 'vault');
     $('#progressPanel').classList.toggle('hidden', mode !== 'progress');
+    $('#resumeBadge')?.classList.add('hidden');
+    updateBackBar();
 
     // Close menu on mobile after navigation
     if (window.innerWidth <= 760) setMenuOpen(false);
@@ -565,6 +628,35 @@
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+
+  function restoreFromHash() {
+    const raw = location.hash.replace(/^#\/?/, '');
+    if (!raw) { setMode('home', { updateUrl: false }); return; }
+    const [slug, qs] = raw.split('?');
+    const valid = ['home', 'quiz', 'traps', 'dynamic', 'exam', 'review', 'chapters', 'vault', 'progress'];
+    const target = valid.includes(slug) ? slug : 'home';
+    const params = new URLSearchParams(qs || '');
+    const opts = { updateUrl: false };
+    if (target === 'quiz') {
+      const fid = params.get('formula');
+      const ch = params.get('ch');
+      const tier = params.get('tier');
+      if (fid) {
+        const f = FORMULAS.find(x => x.id === fid);
+        opts.formulaId = fid;
+        if (f) { opts.customTitle = `Ôn riêng · ${f.title}`; opts.customSub = 'Đầy đủ Xuôi & Ngược + Thế số đổi số liệu cho công thức này.'; }
+      } else {
+        opts.chapter = ch || 'all';
+        opts.tier = tier || 'all';
+        if (ch && ch !== 'all') {
+          const c = CHAPTERS.find(x => String(x.id) === ch);
+          if (c) { opts.customTitle = c.title; opts.customSub = c.desc; }
+        }
+      }
+    }
+    setMode(target, opts);
+  }
+  window.addEventListener('hashchange', restoreFromHash);
 
   // ================= HOME RENDER =================
   function getMasteredCount() {
@@ -648,8 +740,68 @@
     buildQueue();
   }
 
-  function buildQueue() {
+  // ================= PER-CHAPTER ROUND PERSISTENCE =================
+  function getChapterRoundKey() {
+    if (mode === 'quiz' && filterChapter !== 'all' && !filterFormulaId) {
+      return `${filterChapter}:${filterTier}`;
+    }
+    return null;
+  }
+
+  function saveChapterRound(nextPos = pos) {
+    const rk = getChapterRoundKey();
+    if (!rk || !queue.length) return;
+    profile.chapterRounds = profile.chapterRounds || {};
+    if (nextPos >= queue.length) {
+      delete profile.chapterRounds[rk];
+    } else {
+      profile.chapterRounds[rk] = {
+        queue,
+        pos: nextPos,
+        score,
+        answered,
+        streak,
+        sessionMissed,
+        updatedAt: Date.now()
+      };
+    }
+    saveProfile();
+  }
+
+  function clearChapterRound() {
+    const rk = getChapterRoundKey();
+    if (!rk || !profile.chapterRounds?.[rk]) return;
+    delete profile.chapterRounds[rk];
+    saveProfile();
+  }
+
+  function buildQueue(forceNew = false) {
     clearExamTimer();
+    const badge = $('#resumeBadge');
+    badge?.classList.add('hidden');
+
+    // Tự động tiếp tục tiến độ dở dang của từng chương nếu chưa bấm Làm lại!
+    const rk = getChapterRoundKey();
+    if (!forceNew && rk && profile.chapterRounds?.[rk]) {
+      const saved = profile.chapterRounds[rk];
+      if (Array.isArray(saved.queue) && saved.queue.length && saved.pos < saved.queue.length) {
+        queue = saved.queue;
+        pos = saved.pos || 0;
+        score = saved.score || 0;
+        answered = saved.answered || 0;
+        streak = saved.streak || 0;
+        sessionMissed = Array.isArray(saved.sessionMissed) ? saved.sessionMissed : [];
+        locked = false;
+        hintShown = false;
+        if (badge && pos > 0) {
+          badge.textContent = `✓ Đang tiếp tục từ câu ${pos + 1}/${queue.length}`;
+          badge.classList.remove('hidden');
+        }
+        renderQuestion();
+        return;
+      }
+    }
+
     let pool = [];
     const genBidir = window.generateBidirectionalFormulaQuizzes || (() => []);
     const genParam = window.generateChapterParametricQuestions || (() => []);
@@ -720,6 +872,7 @@
     sessionMissed = [];
     locked = false;
     hintShown = false;
+    if (getChapterRoundKey() && queue.length) saveChapterRound(0);
     renderQuestion();
   }
 
@@ -870,6 +1023,7 @@
       profile.qHistory[q.id] = h;
     }
     saveProfile();
+    saveChapterRound(pos + 1);
     updateRoundStats();
 
     if (mode === 'exam') {
@@ -978,7 +1132,7 @@
         renderQuestion();
       };
     }
-    $('#endRestart').onclick = buildQueue;
+    $('#endRestart').onclick = () => { clearChapterRound(); buildQueue(true); };
     $('#endHome').onclick = () => setMode('home');
   }
 
@@ -996,15 +1150,19 @@
     p.onclick = () => {
       filterTier = p.dataset.tier;
       $$('#tierFilters .pill').forEach(x => x.classList.toggle('active', x === p));
-      buildQueue();
+      const h = pageHash(mode, filterChapter, filterTier, filterFormulaId);
+      if (location.hash !== h) try { history.replaceState(null, '', h); } catch {}
+      buildQueue(false);
     };
   });
   $('#quizChapterSelect').onchange = e => {
     filterChapter = e.target.value;
-    buildQueue();
+    const h = pageHash(mode, filterChapter, filterTier, filterFormulaId);
+    if (location.hash !== h) try { history.replaceState(null, '', h); } catch {}
+    buildQueue(false);
   };
   $('#hintBtn').onclick = showHint;
-  $('#restart').onclick = buildQueue;
+  $('#restart').onclick = () => { clearChapterRound(); buildQueue(true); };
 
   // Keyboard shortcuts: 1-4, Enter, H
   document.addEventListener('keydown', e => {
@@ -1028,6 +1186,8 @@
       const chDone = chFormulas.filter(f => (profile.mastered[f.id]?.c || 0) > 0).length;
       const chParamCount = (window.generateChapterParametricQuestions ? window.generateChapterParametricQuestions(ch.id).length : 0);
       const chTotalQ = chFormulas.length * 2 + chParamCount + QUIZ_BANK.filter(q => q.chapter === ch.id && q.tier !== 3).length;
+      const savedRound = profile.chapterRounds?.[`${ch.id}:all`];
+      const inProg = savedRound && savedRound.pos > 0 && savedRound.pos < savedRound.queue.length;
       return `
         <button type="button" class="studyDeck" data-open-ch="${ch.id}">
           <span class="studyDeckFace">
@@ -1035,6 +1195,7 @@
             <strong>${esc(ch.short)}</strong>
             <small>${chFormulas.length} công thức · ${chTotalQ} quiz</small>
             <span class="tilebadge">${chDone}/${chFormulas.length} đã nhớ</span>
+            ${inProg ? `<span class="deckResume">▶ Đang làm dở ${savedRound.pos}/${savedRound.queue.length}</span>` : ''}
           </span>
         </button>
       `;
@@ -1226,7 +1387,7 @@
     activeKey = 'profile:' + activeProfileId;
     profile = sanitizeProfile(readLocal(activeKey, freshProfile()));
     updateAccountUI();
-    setMode(mode);
+    setMode(mode, { keepFilters: true, updateUrl: false });
   };
   $('#localForm').onsubmit = e => {
     e.preventDefault();
@@ -1243,7 +1404,7 @@
     saveProfile();
     $('#profileName').value = '';
     updateAccountUI();
-    setMode(mode);
+    setMode(mode, { keepFilters: true, updateUrl: false });
   };
   $('#exportDataBtn').onclick = () => {
     const blob = new Blob([JSON.stringify({ profiles, activeProfileId, profile }, null, 2)], { type: 'application/json' });
@@ -1265,7 +1426,7 @@
       saveProfile();
       cloudStatus = 'Đã nhập tiến độ từ file JSON thành công!';
       updateAccountUI();
-      setMode(mode);
+      setMode(mode, { keepFilters: true, updateUrl: false });
     } catch {
       cloudStatus = 'File JSON không hợp lệ.';
       updateAccountUI();
@@ -1276,7 +1437,7 @@
     profile = freshProfile();
     saveProfile();
     accDialog.close();
-    setMode(mode);
+    setMode(mode, { keepFilters: true, updateUrl: false });
   };
 
   // ================= WIRE GLOBAL BUTTONS =================
@@ -1290,7 +1451,7 @@
   // ================= BOOT =================
   initSelects();
   updateAccountUI();
-  setMode('home');
+  restoreFromHash();
 
   // Auto-connect Firebase to restore existing signed-in session
   const fbCfg = readLocal('firebase-config', null) || DEFAULT_FIREBASE_CONFIG;
