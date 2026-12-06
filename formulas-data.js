@@ -2,18 +2,18 @@
 // Trọn bộ 12 chương & 100% công thức cốt lõi (chuẩn KaTeX cả display & inline)
 
 window.IT4593_CHAPTERS = [
-  { id: 1, code: '$C = B\log_2$', title: 'Chương 1 · Giới thiệu & Shannon', short: 'Ch.1 · Shannon', desc: 'Số hóa 3 bước, sơ đồ khối, 1G–5G, WiFi/BT/Vệ tinh, băng thông & dung lượng Shannon.' },
-  { id: 2, code: '$E \;/\; P$', title: 'Chương 2 · Tín hiệu', short: 'Ch.2 · Tín hiệu', desc: '5 cặp phân loại, lấy mẫu Nyquist, năng lượng, công suất trung bình & biến đổi thời gian.' },
+  { id: 1, code: '$C = B\\log_2$', title: 'Chương 1 · Giới thiệu & Shannon', short: 'Ch.1 · Shannon', desc: 'Số hóa 3 bước, sơ đồ khối, 1G–5G, WiFi/BT/Vệ tinh, băng thông & dung lượng Shannon.' },
+  { id: 2, code: '$E \\;/\\; P$', title: 'Chương 2 · Tín hiệu', short: 'Ch.2 · Tín hiệu', desc: '5 cặp phân loại, lấy mẫu Nyquist, năng lượng, công suất trung bình & biến đổi thời gian.' },
   { id: 3, code: '$d_H$', title: 'Chương 3 · Hệ thống số & Hamming', short: 'Ch.3 · Hamming', desc: 'Bit-rate, symbol-rate, không gian Hamming, gán nhãn song ánh, mã đường truyền & sóng mang.' },
   { id: 4, code: 'G-S', title: 'Chương 4 · Không gian tín hiệu', short: 'Ch.4 · Không gian', desc: 'Ergodic, kênh AWGN, cơ sở trực chuẩn, thuật toán Gram-Schmidt, Parseval & năng lượng $E_s, E_b$.' },
   { id: 5, code: 'MAP/ML', title: 'Chương 5 · Lý thuyết ra quyết định', short: 'Ch.5 · MAP / ML', desc: 'Thống kê đầy đủ, tiêu chuẩn MAP, ML, khoảng cách Euclid min & vùng Voronoi.' },
   { id: 6, code: '$h(T-t)$', title: 'Chương 6 · Kiến trúc bộ thu', short: 'Ch.6 · Bộ thu', desc: 'Bộ thu tích phân, bộ lọc phối hợp (Matched Filter), SNR cực đại & bộ thu tương quan.' },
-  { id: 7, code: '$\operatorname{erfc}$', title: 'Chương 7 · Hiệu năng bộ thu', short: 'Ch.7 · Hiệu năng', desc: 'SER, BER, hiệu suất phổ $\eta$, hàm $\operatorname{erfc}/Q$, lỗi đối cực vs trực giao & bẫy phương sai $\sigma^2$.' },
-  { id: 8, code: '$G_s(f)$', title: 'Chương 8 · Mật độ phổ công suất', short: 'Ch.8 · PSD & Gray', desc: 'Friis, SER/BER tiệm cận ($d_{\min}, A_{\min}, w_{\min}$), mã Gray, Wiener–Khinchin & dịch phổ.' },
+  { id: 7, code: '$\\operatorname{erfc}$', title: 'Chương 7 · Hiệu năng bộ thu', short: 'Ch.7 · Hiệu năng', desc: 'SER, BER, hiệu suất phổ $\\eta$, hàm $\\operatorname{erfc}/Q$, lỗi đối cực vs trực giao & bẫy phương sai $\\sigma^2$.' },
+  { id: 8, code: '$G_s(f)$', title: 'Chương 8 · Mật độ phổ công suất', short: 'Ch.8 · PSD & Gray', desc: 'Friis, SER/BER tiệm cận ($d_{\\min}, A_{\\min}, w_{\\min}$), mã Gray, Wiener–Khinchin & dịch phổ.' },
   { id: 9, code: 'No-ISI', title: 'Chương 9 · Nhiễu liên ký hiệu (ISI)', short: 'Ch.9 · Nyquist ISI', desc: 'Phân tách ISI, tiêu chuẩn Nyquist thời gian & tần số, bộ lọc Raised Cosine (RC) & RRC.' },
-  { id: 10, code: '$m\text{-PAM}$', title: 'Chương 10 · PAM, Mã đường & ASK', short: 'Ch.10 · m-PAM', desc: '6 định nghĩa băng thông, Biểu đồ mắt, 6 mã đường truyền 2-PAM, m-PAM & m-ASK.' },
-  { id: 11, code: '$m\text{-PSK}$', title: 'Chương 11 · Khóa dịch pha & I/Q', short: 'Ch.11 · m-PSK', desc: '2-PSK, điều chế cầu phương I/Q, đường bao phức, 4-PSK (QPSK) & m-PSK.' },
-  { id: 12, code: 'Sim', title: 'Chương 12 · Mô phỏng Monte-Carlo', short: 'Ch.12 · Mô phỏng', desc: 'Thống kê thực nghiệm, sinh nhiễu AWGN từ $\left(\frac{E_b}{N_0}\right)_{\text{dB}}$ và tính BER mô phỏng.' }
+  { id: 10, code: '$m\\text{-PAM}$', title: 'Chương 10 · PAM, Mã đường & ASK', short: 'Ch.10 · m-PAM', desc: '6 định nghĩa băng thông, Biểu đồ mắt, 6 mã đường truyền 2-PAM, m-PAM & m-ASK.' },
+  { id: 11, code: '$m\\text{-PSK}$', title: 'Chương 11 · Khóa dịch pha & I/Q', short: 'Ch.11 · m-PSK', desc: '2-PSK, điều chế cầu phương I/Q, đường bao phức, 4-PSK (QPSK) & m-PSK.' },
+  { id: 12, code: 'Sim', title: 'Chương 12 · Mô phỏng Monte-Carlo', short: 'Ch.12 · Mô phỏng', desc: 'Thống kê thực nghiệm, sinh nhiễu AWGN từ $\\left(\\frac{E_b}{N_0}\\right)_{\\text{dB}}$ và tính BER mô phỏng.' }
 ];
 
 window.IT4593_FORMULAS = [
@@ -64,7 +64,7 @@ window.IT4593_FORMULAS = [
     tags: ['Shannon', 'băng thông', 'bẫy HUST']
   },
   {
-    id: 'ch1_shannon_inf', chapter: 1, code: '$R_\infty$', title: 'Giới hạn Shannon khi $B \\to \\infty$',
+    id: 'ch1_shannon_inf', chapter: 1, code: '$R_\\infty$', title: 'Giới hạn Shannon khi $B \\to \\infty$',
     latex: '\\lim_{B \\to \\infty} R = \\frac{S}{N_0}\\log_2 e \\approx 1.4427\\,\\frac{S}{N_0} \\quad [\\text{bps}]',
     vars: '$S\\;[\\text{W}]$: công suất tín hiệu; $N_0\\;[\\text{W/Hz}]$: mật độ phổ công suất nhiễu.',
     intuition: 'Dù cho băng thông vô hạn, tốc độ truyền vẫn bị chặn trên vì mở rộng $B$ cũng kéo theo tổng công suất nhiễu $B N_0$ tăng theo.',
@@ -84,7 +84,7 @@ window.IT4593_FORMULAS = [
 
   // ================= CHƯƠNG 2 =================
   {
-    id: 'ch2_sampling', chapter: 2, code: '$\delta_T$', title: 'Lấy mẫu bằng chuỗi xung Dirac',
+    id: 'ch2_sampling', chapter: 2, code: '$\\delta_T$', title: 'Lấy mẫu bằng chuỗi xung Dirac',
     latex: '\\delta_T(t) = \\sum_{n=-\\infty}^{\\infty}\\delta(t-nT), \\qquad s_{\\text{samp}}(t) = s(t)\\delta_T(t) = \\sum_{n=-\\infty}^{\\infty} s(nT)\\delta(t-nT)',
     vars: '$T = \\dfrac{1}{f_s}\\;[\\text{s}]$: chu kỳ lấy mẫu; $s[n] = s(nT)$: dãy mẫu rời rạc.',
     intuition: 'Nhân tín hiệu liên tục với chiếc lược răng đều nhau cách nhau $T$ giây để trích xuất các giá trị rời rạc.',
@@ -120,7 +120,7 @@ window.IT4593_FORMULAS = [
     tags: ['năng lượng', 'bẫy HUST']
   },
   {
-    id: 'ch2_quick_ep', chapter: 2, code: '$\frac{A^2}{2}$', title: 'Bảng tính nhanh Năng lượng & Công suất',
+    id: 'ch2_quick_ep', chapter: 2, code: '$\\frac{A^2}{2}$', title: 'Bảng tính nhanh Năng lượng & Công suất',
     latex: '\\begin{aligned} &A\\cos(\\omega_0 t+\\theta) \\Rightarrow P = \\frac{A^2}{2},\\quad A e^{j(\\omega_0 t+\\varphi)} \\Rightarrow P = A^2 \\\\ &A e^{-at}u(t) \\Rightarrow E = \\frac{A^2}{2a},\\quad V P_T(t) \\Rightarrow E = V^2 T,\\quad A\\cos(2\\pi f_0 t)P_{T_0}(t) \\Rightarrow E = \\frac{A^2 T_0}{2} \\end{aligned}',
     vars: '$A, V$: biên độ; $a > 0$: hệ số suy giảm; $T, T_0$: độ rộng xung / chu kỳ.',
     intuition: 'Sóng $\\cos$ thực dao động nên trung bình bình phương là $\\dfrac{1}{2}$; sóng phức $e^{j\\omega t}$ có mô-đun luôn bằng $1$ nên giữ nguyên $A^2$.',
@@ -138,7 +138,7 @@ window.IT4593_FORMULAS = [
     tags: ['tín hiệu', 'năng lượng']
   },
   {
-    id: 'ch2_rect_spec', chapter: 2, code: '$|\operatorname{sinc}|$', title: 'Phổ biên độ xung chữ nhật $\\operatorname{rect}(t)$',
+    id: 'ch2_rect_spec', chapter: 2, code: '$|\\operatorname{sinc}|$', title: 'Phổ biên độ xung chữ nhật $\\operatorname{rect}(t)$',
     latex: 'x(t) = \\operatorname{rect}(t) \\implies |X(f)| = \\left|\\frac{\\sin(\\pi f)}{\\pi f}\\right| = |\\operatorname{sinc}(f)|',
     vars: '$\\operatorname{rect}(t) = 1$ trên $\\left[-\\dfrac{1}{2}, \\dfrac{1}{2}\\right]$; phổ biên độ luôn không âm.',
     intuition: 'Biến đổi Fourier của hộp chữ nhật là sóng $\\operatorname{sinc}$ tắt dần; đã là "phổ biên độ" thì không bao giờ được âm.',
@@ -158,7 +158,7 @@ window.IT4593_FORMULAS = [
     tags: ['tốc độ', 'bẫy HUST']
   },
   {
-    id: 'ch3_ideal_bits', chapter: 3, code: '$\mathbb{E}\{u^2\}$', title: 'Kỳ vọng chuỗi bit ngẫu nhiên lý tưởng',
+    id: 'ch3_ideal_bits', chapter: 3, code: '$\\mathbb{E}\\{u^2\\}$', title: 'Kỳ vọng chuỗi bit ngẫu nhiên lý tưởng',
     latex: '\\Pr(0)=\\Pr(1)=0.5 \\implies \\mathbb{E}\\{u_T[i]\\} = \\frac{1}{2}, \\qquad \\mathbb{E}\\{u_T[i]^2\\} = \\frac{1}{2}',
     vars: '$u_T[i] \\in \\{0, 1\\}$: các bit độc lập thống kê và đồng xác suất.',
     intuition: 'Vì bit chỉ nhận $0$ hoặc $1$, mà $0^2 = 0$ và $1^2 = 1$ nên bình phương của nó vẫn y hệt chính nó!',
@@ -261,16 +261,16 @@ window.IT4593_FORMULAS = [
     tags: ['quyết định', 'bẫy HUST']
   },
   {
-    id: 'ch5_ml_awgn', chapter: 5, code: '$\min d_E$', title: 'PDF Gaussian $d$-chiều & Khoảng cách ngắn nhất',
+    id: 'ch5_ml_awgn', chapter: 5, code: '$\\min d_E$', title: 'PDF Gaussian $d$-chiều & Khoảng cách ngắn nhất',
     latex: 'f_{\\mathbf{r}}(\\boldsymbol{\\rho}\\mid\\mathbf{s}_i) = \\frac{1}{(\\sqrt{\\pi N_0})^d}\\exp\\!\\left(-\\frac{d_E^2(\\boldsymbol{\\rho},\\mathbf{s}_i)}{N_0}\\right) \\implies \\mathbf{s}_R = \\arg\\min_{\\mathbf{s}_i \\in \\mathcal{M}} d_E^2(\\boldsymbol{\\rho}, \\mathbf{s}_i)',
     vars: '$d_E^2(\\boldsymbol{\\rho}, \\mathbf{s}_i) = \\sum_{j=1}^d (\\rho_j - s_{ij})^2$: bình phương khoảng cách Euclid trong $\\mathbb{R}^d$.',
-    intuition: 'Do dấu trừ trong hàm mũ $\\exp\!\left(-\frac{d_E^2}{N_0}\right)$, điểm mẫu nào càng gần điểm thu thì xác suất phát ra nó càng cao $\\implies$ chọn điểm gần nhất!',
+    intuition: 'Do dấu trừ trong hàm mũ $\\exp\\!\\left(-\\frac{d_E^2}{N_0}\\right)$, điểm mẫu nào càng gần điểm thu thì xác suất phát ra nó càng cao $\\implies$ chọn điểm gần nhất!',
     hook: 'ML trong AWGN $=$ Chọn điểm chòm sao gần nhất ($\\min d_E^2$).',
     trap: 'PDF nghịch biến theo $d_E^2$ (không tỉ lệ thuận). Trên kênh Rayleigh fading $r = hs + n$ (biết $h$), phải cực tiểu $d_E^2(\\boldsymbol{\\rho}, h\\mathbf{s}_i)$.',
     tags: ['quyết định', 'bẫy HUST']
   },
   {
-    id: 'ch5_voronoi', chapter: 5, code: '$V(\mathbf{s}_i)$', title: 'Định nghĩa Vùng Voronoi',
+    id: 'ch5_voronoi', chapter: 5, code: '$V(\\mathbf{s}_i)$', title: 'Định nghĩa Vùng Voronoi',
     latex: 'V(\\mathbf{s}_i) = \\left\\{\\boldsymbol{\\rho} \\in \\mathbb{R}^d \\;\\middle|\\; d_E^2(\\boldsymbol{\\rho}, \\mathbf{s}_i) \\le d_E^2(\\boldsymbol{\\rho}, \\mathbf{s}),\\; \\forall \\mathbf{s}\\in\\mathcal{M}\\right\\}',
     vars: '$V(\\mathbf{s}_i)$: miền lãnh thổ quyết định chọn $\\mathbf{s}_i$; ranh giới là các đường trung trực.',
     intuition: 'Chia bản đồ không gian tín hiệu thành từng "lãnh thổ" bằng các đường trung trực; điểm thu rơi vào lãnh thổ ai thì quyết định là người đó.',
@@ -290,7 +290,7 @@ window.IT4593_FORMULAS = [
     tags: ['bộ thu', 'bẫy HUST']
   },
   {
-    id: 'ch6_mf_snr', chapter: 6, code: '$\mathrm{SNR}_{\max}$', title: '$\\mathrm{SNR}_{\\max}$ & Phổ biên độ đầu ra Matched Filter',
+    id: 'ch6_mf_snr', chapter: 6, code: '$\\mathrm{SNR}_{\\max}$', title: '$\\mathrm{SNR}_{\\max}$ & Phổ biên độ đầu ra Matched Filter',
     latex: '\\mathrm{SNR}_{\\max} = \\frac{2 E_s}{N_0}, \\qquad H(\\omega) = S^*(\\omega)e^{-j\\omega T} \\implies |Y(\\omega)| = |S(\\omega)|^2',
     vars: '$E_s$: năng lượng tín hiệu; $\\dfrac{N_0}{2}$: PSD nhiễu $2$ phía; $Y(\\omega) = S(\\omega)H(\\omega)$.',
     intuition: 'Tỉ số $\\mathrm{SNR}$ cực đại ở đầu ra MF chỉ phụ thuộc tổng năng lượng tín hiệu $E_s$ và mật độ nhiễu $N_0$, không phụ thuộc hình dạng xung!',
@@ -299,7 +299,7 @@ window.IT4593_FORMULAS = [
     tags: ['bộ thu', 'SNR', 'bẫy HUST']
   },
   {
-    id: 'ch6_mf_rect', chapter: 6, code: '$\Delta(t)$', title: 'Đầu ra MF với xung chữ nhật $A P_T(t)$',
+    id: 'ch6_mf_rect', chapter: 6, code: '$\\Delta(t)$', title: 'Đầu ra MF với xung chữ nhật $A P_T(t)$',
     latex: 'y(t) = \\begin{cases} A^2 t, & 0 \\le t \\le T \\\\ A^2(2T-t), & T < t \\le 2T \\\\ 0, & \\text{khác} \\end{cases}',
     vars: 'Đạt đỉnh tam giác $y(T) = A^2 T = E_s$ tại $t = T$.',
     intuition: 'Tích chập hai hình chữ nhật giống nhau luôn tạo ra một hình tam giác cân có đỉnh nhọn ngay tại $t = T$.',
@@ -319,7 +319,7 @@ window.IT4593_FORMULAS = [
 
   // ================= CHƯƠNG 7 =================
   {
-    id: 'ch7_snr_eta', chapter: 7, code: '$\eta$', title: 'Hiệu suất sử dụng phổ $\\eta$ & Quan hệ $\\mathrm{SNR} - \\dfrac{E_b}{N_0}$',
+    id: 'ch7_snr_eta', chapter: 7, code: '$\\eta$', title: 'Hiệu suất sử dụng phổ $\\eta$ & Quan hệ $\\mathrm{SNR} - \\dfrac{E_b}{N_0}$',
     latex: '\\eta = \\frac{R_b}{B} \\; [\\text{bps/Hz}], \\qquad \\mathrm{SNR} = \\frac{S}{N} = \\frac{E_b}{N_0}\\cdot\\frac{R_b}{B} = \\frac{E_b}{N_0}\\,\\eta',
     vars: '$S = E_b R_b = E_s R\\;[\\text{W}]$; $N = N_0 B\\;[\\text{W}]$; $\\eta\\;[\\text{bps/Hz}]$: hiệu suất phổ.',
     intuition: 'Hiệu suất phổ $\\eta$ cho biết bạn nhồi được bao nhiêu bit/giây vào mỗi $1\\text{ Hz}$ băng thông; $\\mathrm{SNR}$ chỉ là $\\dfrac{E_b}{N_0}$ nhân với $\\eta$.',
@@ -337,7 +337,7 @@ window.IT4593_FORMULAS = [
     tags: ['BER/SER']
   },
   {
-    id: 'ch7_erfc', chapter: 7, code: '$\operatorname{erfc}(x)$', title: 'Hàm $\\operatorname{erfc}(x)$ & Đuôi phân phối Gaussian',
+    id: 'ch7_erfc', chapter: 7, code: '$\\operatorname{erfc}(x)$', title: 'Hàm $\\operatorname{erfc}(x)$ & Đuôi phân phối Gaussian',
     latex: '\\operatorname{erfc}(x) = \\frac{2}{\\sqrt{\\pi}}\\int_x^{\\infty} e^{-t^2}\\,dt, \\qquad n\\sim\\mathcal{N}(\\mu,\\sigma^2) \\implies \\Pr(n>x) = \\frac{1}{2}\\operatorname{erfc}\\!\\left(\\frac{x-\\mu}{\\sqrt{2}\\,\\sigma}\\right)',
     vars: 'Đơn điệu giảm trên $[0,\\infty)$; $\\operatorname{erfc}(0)=1$; $Q(x) = \\dfrac{1}{2}\\operatorname{erfc}\\!\\left(\\dfrac{x}{\\sqrt{2}}\\right)$. Khi $\\sigma^2 = \\dfrac{N_0}{2}$ thì $\\sqrt{2}\\,\\sigma = \\sqrt{N_0}$.',
     intuition: 'Hàm $\\operatorname{erfc}$ đo phần "đuôi" xác suất nhiễu vượt quá ngưỡng biên gây lỗi; đối số bên trong càng lớn thì xác suất lỗi càng giảm siêu nhanh.',
@@ -355,7 +355,7 @@ window.IT4593_FORMULAS = [
     tags: ['BER/SER', 'bẫy HUST']
   },
   {
-    id: 'ch7_mpam_ser', chapter: 7, code: '$\frac{m-1}{m}$', title: 'SER chính xác của $m$-PAM theo $\\alpha$',
+    id: 'ch7_mpam_ser', chapter: 7, code: '$\\frac{m-1}{m}$', title: 'SER chính xác của $m$-PAM theo $\\alpha$',
     latex: 's_k = (2k-1-m)\\alpha \\implies \\Pr_s(e) = \\frac{m-1}{m}\\operatorname{erfc}\\!\\left(\\frac{\\alpha}{\\sqrt{N_0}}\\right)',
     vars: '$d_{\\min} = 2\\alpha$; $m=4 \\to \\dfrac{3}{4}\\operatorname{erfc}\\!\\left(\\dfrac{\\alpha}{\\sqrt{N_0}}\\right)$; $m=16 \\to \\dfrac{15}{16}\\operatorname{erfc}\\!\\left(\\sqrt{\\dfrac{4E_b}{85N_0}}\\right)$.',
     intuition: 'Trong $m$ điểm thẳng hàng, $2$ điểm ngoài cùng chỉ bị lỗi $1$ phía ($\\frac{1}{2}\\operatorname{erfc}$), $(m-2)$ điểm giữa lỗi $2$ phía ($1\\cdot\\operatorname{erfc}$) $\\implies$ trung bình là $\\dfrac{m-1}{m}$.',
@@ -375,7 +375,7 @@ window.IT4593_FORMULAS = [
     tags: ['AWGN']
   },
   {
-    id: 'ch8_asymptotic', chapter: 8, code: '$d_{\min}$', title: 'SER & BER tiệm cận khi $\\dfrac{E_b}{N_0} \\to \\infty$',
+    id: 'ch8_asymptotic', chapter: 8, code: '$d_{\\min}$', title: 'SER & BER tiệm cận khi $\\dfrac{E_b}{N_0} \\to \\infty$',
     latex: '\\Pr_s(e) \\approx \\frac{1}{2}A_{\\min}\\operatorname{erfc}\\!\\left(\\sqrt{\\frac{d_{\\min}^2}{4N_0}}\\right), \\qquad \\Pr_b(e) \\approx \\frac{1}{2}\\frac{w_{\\min}}{k}\\operatorname{erfc}\\!\\left(\\sqrt{\\frac{d_{\\min}^2}{4N_0}}\\right)',
     vars: '$d_{\\min}$: khoảng cách Euclid nhỏ nhất; $A_{\\min}$: số láng giềng TB ở $d_{\\min}$; $w_{\\min}$: tổng $d_H$ TB tới láng giềng $d_{\\min}$ (Gray: $w_{\\min} = A_{\\min}$).',
     intuition: 'Khi tín hiệu rất mạnh so với nhiễu, lỗi hầu như chỉ xảy ra khi điểm bị đẩy sang nhà hàng xóm gần nhất (cách $d_{\\min}$).',
@@ -402,7 +402,7 @@ window.IT4593_FORMULAS = [
     tags: ['PSD']
   },
   {
-    id: 'ch8_lti_shift', chapter: 8, code: '$\frac{1}{4}$', title: 'PSD qua hệ LTI & Quy tắc dịch phổ thông dải',
+    id: 'ch8_lti_shift', chapter: 8, code: '$\\frac{1}{4}$', title: 'PSD qua hệ LTI & Quy tắc dịch phổ thông dải',
     latex: 'G_r(f) = |H(f)|^2 G_s(f), \\qquad p\'(t)=p(t)\\cos(2\\pi f_0 t) \\implies G_{s\'}(f) = \\frac{1}{4}\\big[G_s(f-f_0) + G_s(f+f_0)\\big]',
     vars: '$H(f)$: đáp ứng tần số hệ LTI; $f_0$: tần số sóng mang.',
     intuition: 'Nhân tín hiệu với $\\cos(2\\pi f_0 t)$ sẽ chẻ đôi phổ gốc rồi đẩy sang hai bên $\\pm f_0$; vì biên độ chia $2$ nên công suất (bình phương) chia $4$.',
@@ -411,8 +411,8 @@ window.IT4593_FORMULAS = [
     tags: ['PSD']
   },
   {
-    id: 'ch8_psd_samples', chapter: 8, code: '$\operatorname{sinc}^2$', title: '3 Phổ công suất mẫu kinh điển',
-    latex: '\\begin{aligned} &\\text{Xung vuông } \\pm A P_T(t):\\; G_s(f) = A^2 T\\operatorname{sinc}^2(fT) \\\\ &\\text{Thông dải } \\pm A P_T(t)\\cos(2\\pi f_0 t):\\; G_s(f) = \\frac{A^2 T}{4}\\big[\\operatorname{sinc}^2((f-f_0)T)+\\operatorname{sinc}^2((f+f_0)T)\\big] \\\\ &\\text{Xung sinc } \\pm A\\operatorname{sinc}\!\left(\frac{t}{T}\right):\\; G_s(f) = A^2 T\\operatorname{rect}_{1/T}(f) \\end{aligned}',
+    id: 'ch8_psd_samples', chapter: 8, code: '$\\operatorname{sinc}^2$', title: '3 Phổ công suất mẫu kinh điển',
+    latex: '\\begin{aligned} &\\text{Xung vuông } \\pm A P_T(t):\\; G_s(f) = A^2 T\\operatorname{sinc}^2(fT) \\\\ &\\text{Thông dải } \\pm A P_T(t)\\cos(2\\pi f_0 t):\\; G_s(f) = \\frac{A^2 T}{4}\\big[\\operatorname{sinc}^2((f-f_0)T)+\\operatorname{sinc}^2((f+f_0)T)\\big] \\\\ &\\text{Xung sinc } \\pm A\\operatorname{sinc}\\!\\left(\\frac{t}{T}\\right):\\; G_s(f) = A^2 T\\operatorname{rect}_{1/T}(f) \\end{aligned}',
     vars: 'Xung vuông: búp chính rộng $\\dfrac{2}{T}$, búp phụ rộng $\\dfrac{1}{T}$; xung $\\operatorname{sinc}$: phổ chữ nhật hữu hạn trên $\\left[-\\dfrac{1}{2T}, \\dfrac{1}{2T}\\right]$.',
     intuition: 'Hữu hạn thời gian (vuông) $\\leftrightarrow$ Vô hạn tần số ($\\operatorname{sinc}^2$), và ngược lại Vô hạn thời gian ($\\operatorname{sinc}$) $\\leftrightarrow$ Hữu hạn tần số (vuông).',
     hook: 'Vuông thời gian ra $\\operatorname{sinc}^2$ tần số · $\\operatorname{sinc}$ thời gian ra vuông tần số!',
@@ -473,12 +473,12 @@ window.IT4593_FORMULAS = [
     latex: '\\begin{aligned} &\\text{Bipolar NRZ: } A^2 T\\operatorname{sinc}^2(fT) \\quad|\\quad \\text{Bipolar RZ: } \\frac{A^2 T}{4}\\operatorname{sinc}^2\\!\\left(\\frac{fT}{2}\\right) \\\\ &\\text{Triangular: } \\frac{A^2 T}{4}\\operatorname{sinc}^4\\!\\left(\\frac{fT}{2}\\right) \\quad|\\quad \\text{Manchester: } A^2 T\\frac{\\sin^4(\\pi fT/2)}{(\\pi fT/2)^2} \\\\ &\\text{Unipolar NRZ: } \\frac{A^2 T}{4}\\operatorname{sinc}^2(fT) + \\frac{A^2}{4}\\delta(f) \\end{aligned}',
     vars: 'Manchester không có DC và đạt đỉnh tại $f \\approx \\dfrac{0.74}{T}$; Triangular có cơ sở $b_1(t) = \\sqrt{\\dfrac{3}{T}}\\Delta_T(t)$.',
     intuition: 'Xung càng hẹp (RZ) phổ càng rộng; xung càng trơn (Tam giác) phổ càng tắt nhanh ($\\operatorname{sinc}^4$); Manchester đảo pha giữa bit nên triệt tiêu hẳn DC.',
-    hook: 'NRZ: $\\operatorname{sinc}^2(fT)$ · RZ: $\\operatorname{sinc}^2\!\left(\frac{fT}{2}\right)$ · Tam giác: $\\operatorname{sinc}^4$ · Manchester: $\\dfrac{\\sin^4(\\pi fT/2)}{(\\pi fT/2)^2}$ ($0$ DC!).',
+    hook: 'NRZ: $\\operatorname{sinc}^2(fT)$ · RZ: $\\operatorname{sinc}^2\\!\\left(\\frac{fT}{2}\\right)$ · Tam giác: $\\operatorname{sinc}^4$ · Manchester: $\\dfrac{\\sin^4(\\pi fT/2)}{(\\pi fT/2)^2}$ ($0$ DC!).',
     trap: 'Unipolar RZ có thêm tổng các gai $\\delta\\!\\left(f - \\dfrac{2i+1}{T}\\right)$ dùng để trích xung đồng hồ.',
     tags: ['PSD']
   },
   {
-    id: 'ch10_mpam_energy', chapter: 10, code: '$m\text{-PAM}$', title: 'Chùm sao, Khoảng cách & Năng lượng $m$-PAM',
+    id: 'ch10_mpam_energy', chapter: 10, code: '$m\\text{-PAM}$', title: 'Chùm sao, Khoảng cách & Năng lượng $m$-PAM',
     latex: 's_i = (2i-1-m)\\alpha,\\quad d_{\\min} = 2\\alpha,\\quad E_s = \\frac{m^2-1}{3}\\alpha^2 = k E_b \\implies \\alpha = \\sqrt{\\frac{3k E_b}{m^2-1}}',
     vars: '$d = 1$ chiều (bất kể $m$!); $k = \\log_2 m$; $4$-PAM: $\\{\\pm\\alpha, \\pm 3\\alpha\\} \\implies E_s = 5\\alpha^2,\\; E_b = \\dfrac{5}{2}\\alpha^2$.',
     intuition: '$m$ mức biên độ xếp đều trên $1$ đường thẳng đối xứng qua $0$; $m$ càng lớn, năng lượng trung bình tăng theo $m^2$ nên khoảng cách giữa các mức bị nén rất chặt.',
@@ -487,7 +487,7 @@ window.IT4593_FORMULAS = [
     tags: ['năng lượng', 'PAM', 'bẫy HUST']
   },
   {
-    id: 'ch10_mpam_bw', chapter: 10, code: '$\eta_{\text{PAM}}$', title: 'Băng thông & Hiệu suất phổ $m$-PAM (Băng gốc)',
+    id: 'ch10_mpam_bw', chapter: 10, code: '$\\eta_{\\text{PAM}}$', title: 'Băng thông & Hiệu suất phổ $m$-PAM (Băng gốc)',
     latex: 'B_{\\text{id}} = \\frac{R_b}{2k},\\quad \\eta_{\\text{id}} = 2k; \\qquad B_{\\text{RRC}} = \\frac{R_b}{2k}(1+\\alpha),\\quad \\eta_{\\text{RRC}} = \\frac{2k}{1+\\alpha} \\;[\\text{bps/Hz}]',
     vars: '$k = \\log_2 m$; $\\alpha \\in [0,1]$: hệ số cuốn RRC; $R_b = \\eta B$.',
     intuition: 'Vì $m$-PAM truyền ở băng tần cơ sở (chỉ tính phía tần số dương $0\\dots B$), hiệu suất phổ luôn có hệ số $2$ ở tử số.',
@@ -496,7 +496,7 @@ window.IT4593_FORMULAS = [
     tags: ['băng thông', 'PAM', 'bẫy HUST']
   },
   {
-    id: 'ch10_mpam_ber', chapter: 10, code: '$\mathrm{BER}_{\text{PAM}}$', title: 'BER xấp xỉ của $m$-PAM (Gán nhãn Gray)',
+    id: 'ch10_mpam_ber', chapter: 10, code: '$\\mathrm{BER}_{\\text{PAM}}$', title: 'BER xấp xỉ của $m$-PAM (Gán nhãn Gray)',
     latex: '\\Pr_b(e) \\approx \\frac{m-1}{mk}\\operatorname{erfc}\\!\\left(\\sqrt{\\frac{3k}{m^2-1}\\frac{E_b}{N_0}}\\right)',
     vars: '$2$-PAM: $\\dfrac{1}{2}\\operatorname{erfc}\\!\\left(\\sqrt{\\dfrac{E_b}{N_0}}\\right)$; $4$-PAM: $\\dfrac{3}{8}\\operatorname{erfc}\\!\\left(\\sqrt{\\dfrac{2}{5}\\dfrac{E_b}{N_0}}\\right)$ — kém $2$-PAM khoảng $4\\text{ dB}$.',
     intuition: 'Thay $\\alpha = \\sqrt{\\dfrac{3k E_b}{m^2-1}}$ vào công thức SER $\\dfrac{m-1}{m}\\operatorname{erfc}\\!\\left(\\dfrac{\\alpha}{\\sqrt{N_0}}\\right)$ rồi chia $k$ (nhờ mã Gray) là ra ngay!',
@@ -505,7 +505,7 @@ window.IT4593_FORMULAS = [
     tags: ['BER/SER', 'PAM']
   },
   {
-    id: 'ch10_mask_bw', chapter: 10, code: '$\eta_{\text{ASK}}$', title: 'Băng thông & Hiệu suất phổ $m$-ASK (Thông dải)',
+    id: 'ch10_mask_bw', chapter: 10, code: '$\\eta_{\\text{ASK}}$', title: 'Băng thông & Hiệu suất phổ $m$-ASK (Thông dải)',
     latex: 'B_{\\text{id}} = R = \\frac{R_b}{k},\\quad \\eta_{\\text{id}} = k; \\qquad B_{\\text{RRC}} = \\frac{R_b}{k}(1+\\alpha),\\quad \\eta_{\\text{RRC}} = \\frac{k}{1+\\alpha} \\;[\\text{bps/Hz}]',
     vars: '$p\'(t) = p(t)\\cos(2\\pi f_0 t)$; $d = 1$ chiều; $2$-ASK đối cực chính là $2$-PSK.',
     intuition: 'Đưa $m$-PAM lên sóng mang $\\cos(2\\pi f_0 t)$ tạo ra phổ hai biên đối xứng quanh $f_0 \\implies$ tốn gấp đôi băng thông nên hiệu suất phổ giảm $1$ nửa, nhưng BER giữ nguyên nếu đồng bộ tốt.',
@@ -543,7 +543,7 @@ window.IT4593_FORMULAS = [
     tags: ['BER/SER', 'PSK']
   },
   {
-    id: 'ch11_mpsk_dmin', chapter: 11, code: '$d_{\text{PSK}}$', title: 'Khoảng cách $d_{\\min}$ & Hiệu suất phổ $m$-PSK',
+    id: 'ch11_mpsk_dmin', chapter: 11, code: '$d_{\\text{PSK}}$', title: 'Khoảng cách $d_{\\min}$ & Hiệu suất phổ $m$-PSK',
     latex: 'd_{\\min} = 2\\sqrt{E_s}\\sin\\!\\left(\\frac{\\pi}{m}\\right) = 2\\sqrt{k E_b}\\sin\\!\\left(\\frac{\\pi}{m}\\right), \\qquad B_{\\text{RRC}} = \\frac{R_b}{k}(1+\\alpha), \\quad \\eta_{\\text{RRC}} = \\frac{k}{1+\\alpha}',
     vars: '$d = 2$ chiều ($m \\ge 4$), mọi điểm cùng năng lượng $E_s = kE_b$ trên vòng tròn bán kính $\\sqrt{E_s}$.',
     intuition: '$m$ điểm chia đều vòng tròn $2\\pi$ nên dây cung nối $2$ điểm kề nhau dài đúng $2R\\sin\\!\\left(\\dfrac{\\pi}{m}\\right)$.',
@@ -552,7 +552,7 @@ window.IT4593_FORMULAS = [
     tags: ['PSK', 'băng thông', 'bẫy HUST']
   },
   {
-    id: 'ch11_mpsk_ber', chapter: 11, code: '$\mathrm{BER}_{\text{PSK}}$', title: 'BER xấp xỉ của $m$-PSK ($m \\ge 4$, Gray, SNR cao)',
+    id: 'ch11_mpsk_ber', chapter: 11, code: '$\\mathrm{BER}_{\\text{PSK}}$', title: 'BER xấp xỉ của $m$-PSK ($m \\ge 4$, Gray, SNR cao)',
     latex: '\\Pr_b(e) \\approx \\frac{1}{k}\\operatorname{erfc}\\!\\left(\\sqrt{\\frac{k E_b}{N_0}\\sin^2\\!\\left(\\frac{\\pi}{m}\\right)}\\right)',
     vars: '$8$-PSK ($k=3$): $\\dfrac{1}{3}\\operatorname{erfc}\\!\\left(\\sqrt{0.439\\dfrac{E_b}{N_0}}\\right)$; $16$-PSK ($k=4$): $\\dfrac{1}{4}\\operatorname{erfc}\\!\\left(\\sqrt{0.152\\dfrac{E_b}{N_0}}\\right)$.',
     intuition: 'Mỗi điểm trên vòng tròn có đúng $A_{\\min} = 2$ hàng xóm gần nhất $\\implies$ hệ số $\\dfrac{1}{2}\\cdot\\dfrac{2}{k}$ rút gọn cực đẹp còn đúng $\\dfrac{1}{k}$!',

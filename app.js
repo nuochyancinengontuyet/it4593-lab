@@ -1157,12 +1157,41 @@
         }).join('')}
       </div>
 
-      <h3>Tiến độ chi tiết từng chương</h3>
-      ${CHAPTERS.map(ch => {
-        const list = FORMULAS.filter(f => f.chapter === ch.id);
-        const done = list.filter(f => (profile.mastered[f.id]?.c || 0) > 0).length;
-        return `<div class="sectionrow"><strong>${esc(ch.title)}</strong><span>Đã nhớ ${done}/${list.length} công thức</span></div>`;
-      }).join('')}
+      <h3>Tất cả ${FORMULAS.length} công thức cần nhớ (theo 12 chương)</h3>
+      <p class="caption">Mở từng chương để xem trọn bộ công thức cần thuộc, theo dõi số lần làm đúng và bấm luyện ngay.</p>
+      <div class="progChapters">
+        ${CHAPTERS.map(ch => {
+          const list = FORMULAS.filter(f => f.chapter === ch.id);
+          const done = list.filter(f => (profile.mastered[f.id]?.c || 0) > 0).length;
+          return `
+            <details class="progChapter" open>
+              <summary class="progChapterHead">
+                <strong>${esc(ch.title)}</strong>
+                <span class="tilebadge">${done}/${list.length} đã nhớ</span>
+              </summary>
+              <div class="progFormulaList">
+                ${list.map(f => {
+                  const m = profile.mastered[f.id];
+                  const isDone = (m?.c || 0) > 0;
+                  return `
+                    <div class="progFormulaRow ${isDone ? 'done' : ''}">
+                      <div class="progFormulaInfo">
+                        <div class="progFormulaTitle">
+                          <span class="progDot">${isDone ? '✓' : '○'}</span>
+                          <strong>${renderRichText(f.title)}</strong>
+                          <small class="caption">${m ? `(${m.c}/${m.n} đúng)` : '(Chưa luyện)'}</small>
+                        </div>
+                        <div class="progFormulaMath">${renderMathHTML(f.latex, false)}</div>
+                      </div>
+                      <button type="button" class="secondary progPracticeBtn" data-jp="${esc(f.id)}">Ôn ngay ›</button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </details>
+          `;
+        }).join('')}
+      </div>
     `;
 
     $$('#progressPanel [data-jp]').forEach(btn => {
