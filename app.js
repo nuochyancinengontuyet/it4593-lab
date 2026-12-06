@@ -519,10 +519,14 @@
   let hintShown = false;
   let currentOptions = []; // shuffled options for current question
 
-  // Exam timer state
+  // Exam 2-part state: Part 1 = 45 MCQ (50 min), Part 2 = 3 Fill-in (10 min)
   let examTimerId = null;
   let examSecondsLeft = 0;
-  let examAnswers = []; // { q, chosenIdx, isCorrect }
+  let examPhase = 1; // 1 = MCQ (45 câu / 50p), 2 = Fill-in (3 câu / 10p)
+  let examAnswers = []; // Part 1: { q, chosen, isCorrect }
+  let examFillAnswers = []; // Part 2: { q, userInput, isCorrect }
+  let examMcqTotal = 45;
+  let examFillTotal = 3;
 
   function clearExamTimer() {
     if (examTimerId) {
@@ -536,7 +540,7 @@
     quiz:     ['QUIZ 4 TẦNG', 'Luyện Quiz Công thức', 'Nhớ mặt chữ → Hiểu biến số → Thế số nhanh → Săn bẫy HUST.'],
     traps:    ['BẪY THI HUST', 'Đấu trường Săn bẫy HUST', 'Trị dứt điểm các bẫy mất điểm kinh điển trong đề GK & CK.'],
     dynamic:  ['THẾ SỐ ĐỘNG', 'Thế số vô hạn (Chống học vẹt)', 'Mỗi lượt chơi sinh ngẫu nhiên bộ số mới cho Shannon, Nyquist, E/P, PAM/PSK, σ².'],
-    exam:     ['PHÒNG THI THỬ', 'Thi thử GK / CK IT4593 (20 phút)', '20 câu trộn chuẩn cấu trúc đề thi thật · Chấm điểm & chẩn đoán chương yếu.'],
+    exam:     ['PHÒNG THI THỬ', 'Thi thử GK / CK IT4593 (45 câu / 50p + 3 điền đáp án / 10p)', 'Phần 1: 45 câu trắc nghiệm (50 phút) · Phần 2: 3 câu điền đáp án (10 phút).'],
     review:   ['PHỤC HỒI TRÍ NHỚ', 'Ôn lại các câu đã sai', 'Luyện lại những câu bạn từng làm nhầm cho đến khi trả lời đúng hoàn toàn.'],
     chapters: ['12 CHƯƠNG IT4593', 'Bộ 12 Chương Học Tập', 'Chọn bất kỳ chương nào để luyện Quiz chuyên sâu cho chương đó.'],
     vault:    ['FORMULA VAULT', 'Kho 100% Công thức IT4593', 'Tra cứu công thức KaTeX kèm bản chất 1 câu, mẹo nhớ 5 giây và chế độ che Flashcard.'],
@@ -757,7 +761,7 @@
     }
 
     if (mode === 'exam') {
-      $('#asideDesc').innerHTML = 'Đề thi thử <b>20 câu trong 20 phút</b> (14 câu chuẩn + 6 câu thế số động). Hoàn thành toàn bộ để xem điểm và chẩn đoán chương yếu!';
+      $('#asideDesc').innerHTML = 'Đề thi thử <b>2 phần chuẩn HUST</b>:<br>• <b>Phần 1:</b> 45 câu trắc nghiệm (50 phút)<br>• <b>Phần 2:</b> 3 câu điền đáp án số (10 phút)';
       $('#thirdStatLabel').textContent = 'Thời gian còn lại';
       $('#reviewMissedBtn').disabled = true;
     } else {
@@ -880,11 +884,16 @@
     } else if (mode === 'dynamic') {
       pool = window.generateDynamicQuestions(16);
     } else if (mode === 'exam') {
-      const staticPart = shuffle(QUIZ_BANK).slice(0, 12);
-      const dynPart = window.generateDynamicQuestions(8);
-      pool = shuffle([...staticPart, ...dynPart]);
-      examSecondsLeft = 20 * 60;
+      // Phần 1: 45 câu trắc nghiệm (18 tĩnh + 15 đổi số + 12 xuôi/ngược) trong 50 phút
+      examPhase = 1;
       examAnswers = [];
+      examFillAnswers = [];
+      const staticPart = shuffle(QUIZ_BANK).slice(0, 18);
+      const dynPart = window.generateDynamicQuestions(15);
+      const bidirPart = shuffle(genBidir('all', null)).slice(0, 12);
+      pool = shuffle([...staticPart, ...dynPart, ...bidirPart]).slice(0, 45);
+      examMcqTotal = pool.length;
+      examSecondsLeft = 50 * 60;
       startExamTimer();
     } else if (mode === 'review') {
       const allBidir = genBidir('all', null);
@@ -904,6 +913,20 @@
     renderQuestion();
   }
 
+  function startExamPart2() {
+    clearExamTimer();
+    examPhase = 2;
+    const genFill = window.generateExamFillInQuestions || (() => []);
+    queue = genFill(3);
+    examFillTotal = queue.length;
+    pos = 0;
+    answered = 0;
+    locked = false;
+    examSecondsLeft = 10 * 60;
+    startExamTimer();
+    renderQuestion();
+  }
+
   function startExamTimer() {
     const updateClock = () => {
       const m = Math.floor(examSecondsLeft / 60);
@@ -915,8 +938,12 @@
       examSecondsLeft--;
       if (examSecondsLeft <= 0) {
         clearExamTimer();
-        pos = queue.length;
-        renderEndScreen();
+        if (examPhase === 1) {
+          startExamPart2();
+        } else {
+          pos = queue.length;
+          renderEndScreen();
+        }
       } else {
         updateClock();
       }
@@ -956,6 +983,10 @@
     }
 
     if (pos >= queue.length) {
+      if (mode === 'exam' && examPhase === 1) {
+        startExamPart2();
+        return;
+      }
       renderEndScreen();
       return;
     }
@@ -967,21 +998,63 @@
     const tierInfo = TIERS[q.tier] || { badge: 'QUIZ' };
     const badgeEl = $('#questionBadge');
     const dirTag = q.direction === 'forward' ? 'NHỚ XUÔI' : q.direction === 'reverse' ? 'NHỚ NGƯỢC' : null;
-    badgeEl.textContent = q.dynamic
-      ? `CH.${q.chapter} · ĐỔI SỐ`
-      : dirTag
-        ? `CH.${q.chapter} · ${dirTag}`
-        : `CH.${q.chapter} · ${tierInfo.badge}`;
-    badgeEl.className = 'tierTag' + (q.dynamic ? ' dynamic' : q.tier === 4 ? ' tier4' : '');
+    badgeEl.textContent = q.fillIn
+      ? `PHẦN 2 · ĐIỀN ĐÁP ÁN`
+      : q.dynamic
+        ? `CH.${q.chapter} · ĐỔI SỐ`
+        : dirTag
+          ? `CH.${q.chapter} · ${dirTag}`
+          : `CH.${q.chapter} · ${tierInfo.badge}`;
+    badgeEl.className = 'tierTag' + (q.fillIn || q.dynamic ? ' dynamic' : q.tier === 4 ? ' tier4' : '');
+
+    const mathStage = q.displayLatex ? `<div class="formulaStage">${renderMathHTML(q.displayLatex, true)}</div>` : '';
+
+    const examBanner = mode === 'exam'
+      ? (examPhase === 1
+        ? `<div class="examPhaseBanner"><span>📝 PHẦN 1: TRẮC NGHIỆM (45 CÂU · 50 PHÚT)</span><button type="button" class="secondary" id="skipToPart2Btn" style="padding:6px 12px;font-size:12.5px">Nộp Phần 1 → Sang Phần 2</button></div>`
+        : `<div class="examPhaseBanner"><span>✍️ PHẦN 2: ĐIỀN ĐÁP ÁN (3 CÂU · 10 PHÚT)</span><button type="button" class="secondary" id="finishExamBtn" style="padding:6px 12px;font-size:12.5px">Nộp bài ngay</button></div>`)
+      : '';
+
+    // Phần 2 Thi thử: Giao diện điền đáp án số
+    if (q.fillIn) {
+      currentOptions = [];
+      $('#body').innerHTML = `
+        ${examBanner}
+        <div class="questionBox">
+          <h2>${renderRichText(q.prompt)}</h2>
+          ${mathStage}
+        </div>
+        <form class="fillForm" id="fillForm">
+          <div class="fillRow">
+            <input type="text" inputmode="decimal" autocomplete="off" class="fillInput" id="fillInput" placeholder="Nhập đáp án số (vd: 199.34)..." required>
+            <span class="fillUnit">${esc(q.unit || '')}</span>
+          </div>
+          <div class="actions">
+            <button type="submit" class="primary">${pos + 1 < queue.length ? 'Lưu & Câu điền tiếp theo ›' : 'Nộp bài thi thử ›'}</button>
+          </div>
+          <p class="caption">Chấp nhận cả dấu chấm (.) hoặc dấu phẩy (,) thập phân. Sai số làm tròn được tự động chấm linh hoạt.</p>
+        </form>
+      `;
+      $('#fillInput')?.focus();
+      $('#fillForm').onsubmit = e => {
+        e.preventDefault();
+        handleFillAnswer($('#fillInput').value);
+      };
+      if ($('#finishExamBtn')) {
+        $('#finishExamBtn').onclick = () => {
+          if (confirm('Nộp bài thi thử ngay bây giờ?')) { pos = queue.length; renderEndScreen(); }
+        };
+      }
+      return;
+    }
 
     // Prepare options (shuffle if enabled)
     const indexed = q.options.map((opt, idx) => ({ ...opt, isCorrect: idx === q.correct }));
     currentOptions = $('#shuffle').checked ? shuffle(indexed) : indexed;
     const letters = ['A', 'B', 'C', 'D'];
 
-    const mathStage = q.displayLatex ? `<div class="formulaStage">${renderMathHTML(q.displayLatex, true)}</div>` : '';
-
     $('#body').innerHTML = `
+      ${examBanner}
       <div class="questionBox">
         <h2>${renderRichText(q.prompt)}</h2>
         ${mathStage}
@@ -1004,6 +1077,39 @@
     $$('#optGrid .option').forEach(btn => {
       btn.onclick = () => handleAnswer(Number(btn.dataset.idx));
     });
+    if ($('#skipToPart2Btn')) {
+      $('#skipToPart2Btn').onclick = () => {
+        if (confirm('Chuyển sang Phần 2 (3 câu điền đáp án · 10 phút) ngay?')) startExamPart2();
+      };
+    }
+  }
+
+  function handleFillAnswer(rawText) {
+    if (locked || pos >= queue.length) return;
+    locked = true;
+    const q = queue[pos];
+    const cleaned = String(rawText ?? '').trim().replace(',', '.').replace(/[^0-9.\-eE+]/g, '');
+    const num = Number(cleaned);
+    const tol = q.tolerance ?? 0.02;
+    const isCorrect = cleaned !== '' && Number.isFinite(num) && Math.abs(num - q.expected) <= tol;
+
+    answered++;
+    profile.totalAnswered++;
+    if (isCorrect) {
+      score++;
+      profile.totalCorrect++;
+    } else {
+      sessionMissed.push(q);
+    }
+    if (q.formulaId) {
+      const m = profile.mastered[q.formulaId] || { n: 0, c: 0 };
+      m.n++; if (isCorrect) m.c++;
+      profile.mastered[q.formulaId] = m;
+    }
+    saveProfile();
+    examFillAnswers.push({ q, userInput: String(rawText ?? '').trim() || '(bỏ trống)', isCorrect });
+    pos++;
+    renderQuestion();
   }
 
   function showHint() {
@@ -1099,14 +1205,18 @@
 
   function renderEndScreen() {
     clearExamTimer();
-    const total = queue.length;
-    const pct = total ? Math.round((score / total) * 100) : 0;
+    const isExam = mode === 'exam';
+    const mcqCorrect = examAnswers.filter(a => a.isCorrect).length;
+    const fillCorrect = examFillAnswers.filter(a => a.isCorrect).length;
+    const total = isExam ? (examMcqTotal + examFillTotal) : queue.length;
+    const displayScore = isExam ? (mcqCorrect + fillCorrect) : score;
+    const pct = total ? Math.round((displayScore / total) * 100) : 0;
 
     let extraHtml = '';
-    if (mode === 'exam') {
-      // Diagnose weakest chapters
+    if (isExam) {
+      const allExam = [...examAnswers, ...examFillAnswers];
       const byCh = {};
-      examAnswers.forEach(a => {
+      allExam.forEach(a => {
         const ch = a.q.chapter;
         byCh[ch] = byCh[ch] || { n: 0, c: 0 };
         byCh[ch].n++;
@@ -1117,14 +1227,29 @@
         .sort((a, b) => (a[1].c / a[1].n) - (b[1].c / b[1].n));
 
       extraHtml = `
-        <div style="text-align:left;margin-top:20px">
+        <div class="progressgrid" style="margin:18px 0;text-align:left">
+          <div class="stat"><small>Phần 1 · Trắc nghiệm (50p)</small><strong>${mcqCorrect}/${examMcqTotal}</strong></div>
+          <div class="stat"><small>Phần 2 · Điền đáp án (10p)</small><strong>${fillCorrect}/${examFillTotal}</strong></div>
+          <div class="stat"><small>Tổng chính xác</small><strong>${pct}%</strong></div>
+        </div>
+        <div style="text-align:left;margin-top:16px">
           <h3>Chẩn đoán kết quả thi thử</h3>
           ${weak.length
             ? `<p class="caption">Các chương bạn để mất điểm nhiều nhất:</p>` +
               weak.map(([ch, v]) => `<div class="sectionrow"><strong>Chương ${ch}</strong><span>Đúng ${v.c}/${v.n} câu</span></div>`).join('')
             : '<p class="success"><b>Xuất sắc! Bạn không sai chương nào trong đề thi thử này!</b></p>'}
+          ${examFillAnswers.length ? `
+            <h3 style="margin-top:18px">Chi tiết 3 câu Điền đáp án (Phần 2)</h3>
+            ${examFillAnswers.map((a, idx) => `
+              <div class="feedback3 ${a.isCorrect ? '' : 'bad'}" style="margin-top:10px">
+                <div class="fbHead">${a.isCorrect ? '✓' : '✕'} Câu điền ${idx + 1} (Ch.${a.q.chapter}) · ${renderRichText(a.q.prompt)}</div>
+                <div class="fbRow"><b>Bạn điền:</b> ${esc(a.userInput)} · <b>Đáp án chuẩn:</b> ${esc(a.q.displayAnswer)}</div>
+                <div class="fbRow"><b>Lời giải:</b> ${renderRichText(a.q.feedback?.why || '')}</div>
+              </div>
+            `).join('')}
+          ` : ''}
           ${examAnswers.filter(a => !a.isCorrect).length ? `
-            <h3 style="margin-top:18px">Xem lại nhanh các câu sai</h3>
+            <h3 style="margin-top:18px">Xem lại các câu Trắc nghiệm sai (Phần 1)</h3>
             ${examAnswers.filter(a => !a.isCorrect).map(a => `
               <div class="feedback3 bad" style="margin-top:10px">
                 <div class="fbHead">Ch.${a.q.chapter} · ${renderRichText(a.q.prompt)}</div>
@@ -1140,11 +1265,11 @@
     $('#body').innerHTML = `
       <div class="end">
         <h2>${pct >= 80 ? '🏆 Quá đỉnh!' : pct >= 50 ? '✨ Đang lên tay!' : '🔥 Cố thêm lượt nữa!'}</h2>
-        <p style="font-size:20px;font-weight:750;margin:8px 0">Đúng ${score} / ${total} câu (${pct}%)</p>
+        <p style="font-size:20px;font-weight:750;margin:8px 0">Đúng ${displayScore} / ${total} câu (${pct}%)</p>
         <p class="caption">${sessionMissed.length ? `Có ${sessionMissed.length} câu làm sai trong lượt này — bấm ôn lại ngay để khắc sâu!` : 'Không sai câu nào trong lượt này!'}</p>
         <div class="actions" style="justify-content:center;margin-top:16px">
-          ${sessionMissed.length ? `<button class="primary" id="endRetryMissed">⟳ Ôn lại ${sessionMissed.length} câu vừa sai</button>` : ''}
-          <button class="${sessionMissed.length ? 'secondary' : 'primary'}" id="endRestart">Làm lượt mới</button>
+          ${(!isExam && sessionMissed.length) ? `<button class="primary" id="endRetryMissed">⟳ Ôn lại ${sessionMissed.length} câu vừa sai</button>` : ''}
+          <button class="${(!isExam && sessionMissed.length) ? 'secondary' : 'primary'}" id="endRestart">Làm đề thi / lượt mới</button>
           <button class="secondary" id="endHome">Về Trang chủ</button>
         </div>
         ${extraHtml}

@@ -838,4 +838,121 @@
     }
     return out;
   };
+
+  // ================= 3. BỘ SINH 3 CÂU ĐIỀN ĐÁP ÁN CHO PHẦN 2 THI THỬ (10 PHÚT) =================
+  window.generateExamFillInQuestions = function(count = 3) {
+    const fillGenerators = [
+      // Fill 1: Dung lượng Shannon (đổi dB -> tính Mbps, làm tròn 2 chữ số)
+      () => {
+        const B = pick([5, 10, 15, 20, 25, 40]);
+        const snrDb = pick([10, 20, 30]);
+        const snrLin = Math.pow(10, snrDb / 10);
+        const ans = Number((B * Math.log2(1 + snrLin)).toFixed(2));
+        return {
+          id: uid('fill_shannon'), chapter: 1, tier: 3, formulaId: 'ch1_shannon',
+          dynamic: true, fillIn: true, unit: 'Mbps', expected: ans, tolerance: 0.15,
+          displayAnswer: `${ans} Mbps`,
+          prompt: `[Phần 2 · Điền đáp án] Một kênh truyền AWGN có băng thông $B = ${B}\\text{ MHz}$ và $\\mathrm{SNR} = ${snrDb}\\text{ dB}$. Tính dung lượng kênh Shannon $R$ (làm tròn $2$ chữ số thập phân):`,
+          feedback: {
+            why: `$$\\mathrm{SNR} = 10^{${snrDb}/10} = ${snrLin} \\implies R = ${B}\\log_2(${snrLin + 1}) \\approx ${ans}\\text{ Mbps}$$`,
+            trap: 'Quên đổi $\\text{dB}$ sang tuyến tính hoặc dùng nhầm $\\log_{10}$ thay vì $\\log_2$.',
+            hook: '$R = B\\log_2(1 + 10^{\\text{dB}/10})$.'
+          }
+        };
+      },
+      // Fill 2: Tần số lấy mẫu Nyquist có hạ bậc cos^2
+      () => {
+        const f1 = pick([3, 4, 5, 6]);
+        const f2 = f1 + pick([2, 3]);
+        const fHalf = Math.ceil((f2 + 1) / 2);
+        const fMax = Math.max(f2, 2 * fHalf);
+        const fsMin = 2 * fMax;
+        return {
+          id: uid('fill_nyquist'), chapter: 2, tier: 4, formulaId: 'ch1_nyquist',
+          dynamic: true, fillIn: true, unit: 'Hz', expected: fsMin, tolerance: 0.01,
+          displayAnswer: `${fsMin} Hz`,
+          prompt: `[Phần 2 · Điền đáp án] Tìm tần số lấy mẫu Nyquist tối thiểu $f_{s,\\min}$ cho tín hiệu $x(t) = \\cos(${2 * f1}\\pi t) + \\cos(${2 * f2}\\pi t) + \\cos^2(${2 * fHalf}\\pi t)$:`,
+          feedback: {
+            why: `Hạ bậc $\\cos^2(${2 * fHalf}\\pi t) = \\dfrac{1 + \\cos(${4 * fHalf}\\pi t)}{2}$ có tần số $${2 * fHalf}\\text{ Hz} \\implies f_{\\max} = ${fMax}\\text{ Hz} \\implies f_{s,\\min} = 2 f_{\\max} = ${fsMin}\\text{ Hz}$.`,
+            trap: 'Bỏ quên số hạng $\\cos^2$ sẽ tìm sai $f_{\\max}$!',
+            hook: 'Thấy $\\cos^2(2\\pi ft)$ $\\to$ nhân đôi tần số thành $2f$ rồi mới lấy $f_{\\max}$.'
+          }
+        };
+      },
+      // Fill 3: Băng thông RC/RRC băng gốc hoặc thông dải
+      () => {
+        const R = pick([2, 4, 6, 8, 10]);
+        const alpha = pick([0.2, 0.25, 0.5, 0.75]);
+        const B = Number((((1 + alpha) * R) / 2).toFixed(2));
+        return {
+          id: uid('fill_rcbw'), chapter: 9, tier: 3, formulaId: 'ch9_rc',
+          dynamic: true, fillIn: true, unit: 'MHz', expected: B, tolerance: 0.02,
+          displayAnswer: `${fmt(B)} MHz`,
+          prompt: `[Phần 2 · Điền đáp án] Hệ thống truyền thông băng gốc có tốc độ ký hiệu $R = ${R}\\text{ Mbaud}$ dùng bộ lọc Raised Cosine với hệ số cuốn $\\alpha = ${alpha}$. Tính băng thông chiếm dụng $B$:`,
+          feedback: {
+            why: `$$B = \\frac{1 + \\alpha}{2}\\,R = \\frac{1 + ${alpha}}{2}\\cdot ${R} = ${fmt(B)}\\text{ MHz}$$`,
+            trap: 'Quên chia $2$ cho hệ thống băng gốc!',
+            hook: 'Băng gốc RC/RRC: $B = \\dfrac{1+\\alpha}{2}R$.'
+          }
+        };
+      },
+      // Fill 4: Hiệu suất phổ m-PAM / m-PSK dùng RRC
+      () => {
+        const k = pick([2, 3, 4]);
+        const m = Math.pow(2, k);
+        const alpha = pick([0.25, 0.5, 1]);
+        const isPam = Math.random() < 0.5;
+        const eta = Number(((isPam ? 2 * k : k) / (1 + alpha)).toFixed(2));
+        const modName = isPam ? `$${m}$-PAM (băng gốc)` : `$${m}$-PSK (thông dải)`;
+        return {
+          id: uid('fill_eta'), chapter: isPam ? 10 : 11, tier: 4,
+          formulaId: isPam ? 'ch10_mpam_bw' : 'ch11_mpsk_dmin',
+          dynamic: true, fillIn: true, unit: 'bps/Hz', expected: eta, tolerance: 0.02,
+          displayAnswer: `${fmt(eta)} bps/Hz`,
+          prompt: `[Phần 2 · Điền đáp án] Tính hiệu suất sử dụng phổ $\\eta$ của điều chế ${modName} sử dụng bộ lọc RRC có hệ số cuốn $\\alpha = ${alpha}$ (làm tròn $2$ chữ số thập phân):`,
+          feedback: {
+            why: `$$k = \\log_2 ${m} = ${k} \\implies \\eta = \\frac{${isPam ? '2k' : 'k'}}{1 + \\alpha} = \\frac{${isPam ? 2 * k : k}}{${1 + alpha}} = ${fmt(eta)}\\text{ bps/Hz}$$`,
+            trap: 'Nhầm hệ số $2$ giữa PAM (băng gốc) và PSK (thông dải)!',
+            hook: 'PAM băng gốc: $\\dfrac{2k}{1+\\alpha}$ · PSK thông dải: $\\dfrac{k}{1+\\alpha}$.'
+          }
+        };
+      },
+      // Fill 5: Năng lượng trung bình m-PAM
+      () => {
+        const m = pick([4, 8]);
+        const alpha = pick([1, 2, 3]);
+        const es = ((m * m - 1) / 3) * alpha * alpha;
+        return {
+          id: uid('fill_mpam_es'), chapter: 10, tier: 3, formulaId: 'ch10_mpam_energy',
+          dynamic: true, fillIn: true, unit: 'J', expected: es, tolerance: 0.01,
+          displayAnswer: `${es} J`,
+          prompt: `[Phần 2 · Điền đáp án] Điều chế $${m}$-PAM đối xứng có mức biên độ $\\alpha = ${alpha}$ ($d_{\\min} = ${2 * alpha}$). Tính năng lượng trung bình mỗi ký hiệu $E_s$:`,
+          feedback: {
+            why: `$$E_s = \\frac{m^2 - 1}{3}\\alpha^2 = \\frac{${m}^2 - 1}{3}\\cdot ${alpha}^2 = ${es}\\text{ J}$$`,
+            trap: 'Quên chia $3$ hoặc chia nhầm cho $k$ (tính sang $E_b$).',
+            hook: '$m$-PAM: $E_s = \\dfrac{m^2-1}{3}\\alpha^2$.'
+          }
+        };
+      },
+      // Fill 6: Tính SNR tuyến tính từ P (mW), B (MHz), N0 (W/Hz)
+      () => {
+        const B = pick([5, 10, 20]);
+        const snr = pick([8, 10, 20, 25, 50]);
+        const pMw = snr * B;
+        return {
+          id: uid('fill_snr'), chapter: 1, tier: 4, formulaId: 'ch1_snr_db',
+          dynamic: true, fillIn: true, unit: '(tuyến tính)', expected: snr, tolerance: 0.01,
+          displayAnswer: `${snr}`,
+          prompt: `[Phần 2 · Điền đáp án] Kênh AWGN có băng thông $B = ${B}\\text{ MHz}$, công suất tín hiệu $P = ${pMw}\\text{ mW}$, mật độ phổ công suất nhiễu $N_0 = 10^{-9}\\text{ W/Hz}$. Tính tỉ số $\\mathrm{SNR}$ (giá trị tuyến tính):`,
+          feedback: {
+            why: `$$\\mathrm{SNR} = \\frac{P}{B N_0} = \\frac{${pMw}\\times 10^{-3}}{(${B}\\times 10^6)\\times 10^{-9}} = ${snr}$$`,
+            trap: 'Quên nhân $B$ với $N_0$ hoặc quên đổi $\\text{mW} \\to \\text{W}$!',
+            hook: '$\\mathrm{SNR} = \\dfrac{P}{B N_0}$.'
+          }
+        };
+      }
+    ];
+
+    return shuffle(fillGenerators).slice(0, count).map(fn => fn());
+  };
 })();
