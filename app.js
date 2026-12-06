@@ -111,7 +111,8 @@
     mistakes: [],       // question IDs answered wrong
     mastered: {},       // formulaId -> { n, c }
     qHistory: {},       // questionId -> { n, c }
-    chapterRounds: {},  // "chId:tier" -> { queue, pos, score, answered, streak, sessionMissed, updatedAt }
+    chapterRounds: {},  // universal saved rounds: roundKey -> { queue, pos, score, answered, streak, sessionMissed, updatedAt }
+    activeExam: null,   // saved in-progress exam state { phase, queue, pos, score, answered, examAnswers, examFillAnswers, examMcqTotal, examFillTotal, secondsLeft, updatedAt }
     totalAnswered: 0,
     totalCorrect: 0,
     bestStreak: 0,
@@ -156,6 +157,7 @@
       mastered: p.mastered && typeof p.mastered === 'object' ? p.mastered : {},
       qHistory: p.qHistory && typeof p.qHistory === 'object' ? p.qHistory : {},
       chapterRounds: p.chapterRounds && typeof p.chapterRounds === 'object' ? p.chapterRounds : {},
+      activeExam: p.activeExam && typeof p.activeExam === 'object' ? p.activeExam : null,
       totalAnswered: Number(p.totalAnswered) || 0,
       totalCorrect: Number(p.totalCorrect) || 0,
       bestStreak: Number(p.bestStreak) || 0,
@@ -772,16 +774,23 @@
     buildQueue();
   }
 
-  // ================= PER-CHAPTER ROUND PERSISTENCE =================
-  function getChapterRoundKey() {
-    if (mode === 'quiz' && filterChapter !== 'all' && !filterFormulaId) {
-      return `${filterChapter}:${filterTier}`;
+  // ================= UNIVERSAL ROUND & EXAM PERSISTENCE =================
+  function getRoundKey() {
+    if (mode === 'quiz') {
+      if (filterFormulaId) return `formula:${filterFormulaId}`;
+      if (filterChapter !== 'all') return `${filterChapter}:${filterTier}`;
+      return `quiz:all:${filterTier}`;
     }
+    if (['traps', 'dynamic', 'review'].includes(mode)) return `mode:${mode}`;
     return null;
   }
 
-  function saveChapterRound(nextPos = pos) {
-    const rk = getChapterRoundKey();
+  function saveCurrentRound(nextPos = pos) {
+    if (mode === 'exam') {
+      saveActiveExam(nextPos);
+      return;
+    }
+    const rk = getRoundKey();
     if (!rk || !queue.length) return;
     profile.chapterRounds = profile.chapterRounds || {};
     if (nextPos >= queue.length) {
@@ -800,11 +809,135 @@
     saveProfile();
   }
 
-  function clearChapterRound() {
-    const rk = getChapterRoundKey();
+  function clearCurrentRound() {
+    if (mode === 'exam') {
+      profile.activeExam = null;
+      saveProfile();
+      return;
+    }
+    const rk = getRoundKey();
     if (!rk || !profile.chapterRounds?.[rk]) return;
     delete profile.chapterRounds[rk];
     saveProfile();
+  }
+
+  function saveActiveExam(nextPos = pos, syncCloud = true) {
+    if (mode !== 'exam' || !queue.length) return;
+    profile.activeExam = {
+      phase: examPhase,
+      queue,
+      pos: nextPos,
+      score,
+      answered,
+      examAnswers,
+      examFillAnswers,
+      examMcqTotal,
+      examFillTotal,
+      secondsLeft: examSecondsLeft,
+      updatedAt: Date.now()
+    };
+    if (syncCloud) {
+      saveProfile();
+    } else {
+      profile.updatedAt = Date.now();
+      writeLocal(activeKey, profile);
+    }
+  }
+
+  function renderExamLobby() {
+    clearExamTimer();
+    const saved = profile.activeExam;
+    const hasSaved = saved && Array.isArray(saved.queue) && saved.queue.length && saved.secondsLeft > 0;
+    $('#counter').textContent = 'PHÒNG THI THỬ';
+    $('#questionBadge').textContent = 'XÁC NHẬN';
+    $('#questionBadge').className = 'tierTag tier4';
+    $('#bar').style.width = '0%';
+    $('#answered').textContent = hasSaved ? `${saved.answered}/${saved.queue.length}` : '0/45';
+    $('#correct').textContent = hasSaved ? String(saved.score || 0) : '0';
+    const showSecs = hasSaved ? saved.secondsLeft : 50 * 60;
+    const mm = Math.floor(showSecs / 60), ss = showSecs % 60;
+    $('#missed').innerHTML = `<span class="examTimer">${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}</span>`;
+
+    $('#body').innerHTML = `
+      <div class="end" style="text-align:left;padding:12px 4px">
+        <h2 style="text-align:center;margin-bottom:10px">${hasSaved ? '⏱ Tiếp tục bài thi đang làm dở?' : '⏱ Sẵn sàng vào Phòng Thi thử?'}</h2>
+        <div class="questionBox" style="margin:12px 0">
+          <p style="margin:0 0 8px"><b>Cấu trúc đề thi chuẩn IT4593 (2 phần · Tổng 60 phút):</b></p>
+          <ul style="margin:0;padding-left:20px;line-height:1.7">
+            <li><b>Phần 1:</b> 45 câu Trắc nghiệm tổng hợp 12 chương — <b>50 phút</b></li>
+            <li><b>Phần 2:</b> 3 câu Điền đáp án số liệu mới — <b>10 phút</b></li>
+          </ul>
+          <p class="caption" style="margin:10px 0 0">Tiến độ bài làm và đồng hồ đếm ngược sẽ được <b>tự động lưu liên tục</b> trong suốt thời gian thi.</p>
+        </div>
+        ${hasSaved ? `
+          <div class="hintBanner">
+            <b>📌 Bài thi đang dở:</b> Phần ${saved.phase} · Câu ${Math.min((saved.pos || 0) + 1, saved.queue.length)}/${saved.queue.length} · Thời gian còn lại <b>${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}</b>.
+          </div>
+          <div class="actions" style="justify-content:center;margin-top:16px">
+            <button type="button" class="primary" id="examResumeBtn">▶ Tiếp tục làm bài (Đếm giờ tiếp)</button>
+            <button type="button" class="secondary" id="examNewBtn">↺ Hủy bài cũ &amp; Thi đề mới</button>
+          </div>
+        ` : `
+          <div class="actions" style="justify-content:center;margin-top:16px">
+            <button type="button" class="primary" id="examStartBtn">▶ Xác nhận &amp; Bắt đầu đếm giờ</button>
+            <button type="button" class="secondary" id="examCancelBtn">← Quay lại</button>
+          </div>
+        `}
+      </div>
+    `;
+
+    if (hasSaved) {
+      $('#examResumeBtn').onclick = () => {
+        examPhase = saved.phase || 1;
+        queue = saved.queue;
+        pos = saved.pos || 0;
+        score = saved.score || 0;
+        answered = saved.answered || 0;
+        examAnswers = Array.isArray(saved.examAnswers) ? saved.examAnswers : [];
+        examFillAnswers = Array.isArray(saved.examFillAnswers) ? saved.examFillAnswers : [];
+        examMcqTotal = saved.examMcqTotal || 45;
+        examFillTotal = saved.examFillTotal || 3;
+        examSecondsLeft = saved.secondsLeft || 60;
+        locked = false;
+        hintShown = false;
+        startExamTimer();
+        renderQuestion();
+      };
+      $('#examNewBtn').onclick = () => {
+        if (!confirm('Hủy tiến độ bài thi cũ và tạo đề thi mới?')) return;
+        profile.activeExam = null;
+        saveProfile();
+        startFreshExam();
+      };
+    } else {
+      $('#examStartBtn').onclick = startFreshExam;
+      $('#examCancelBtn').onclick = () => setMode('home');
+    }
+  }
+
+  function startFreshExam() {
+    clearExamTimer();
+    const genBidir = window.generateBidirectionalFormulaQuizzes || (() => []);
+    examPhase = 1;
+    examAnswers = [];
+    examFillAnswers = [];
+    const staticPart = shuffle(QUIZ_BANK).slice(0, 18);
+    const dynPart = window.generateDynamicQuestions(15);
+    const bidirPart = shuffle(genBidir('all', null)).slice(0, 12);
+    queue = shuffle([...staticPart, ...dynPart, ...bidirPart]).slice(0, 45);
+    examMcqTotal = queue.length;
+    examFillTotal = 3;
+    pos = 0;
+    score = 0;
+    answered = 0;
+    streak = 0;
+    sessionMissed = [];
+    locked = false;
+    hintShown = false;
+    examSecondsLeft = 50 * 60;
+    saveActiveExam(0, true);
+    startExamTimer();
+    renderQuestion();
   }
 
   function buildQueue(forceNew = false) {
@@ -812,8 +945,18 @@
     const badge = $('#resumeBadge');
     badge?.classList.add('hidden');
 
-    // Tự động tiếp tục tiến độ dở dang của từng chương nếu chưa bấm Làm lại!
-    const rk = getChapterRoundKey();
+    // Chế độ Thi thử: luôn hiện màn hình Xác nhận trước khi bắt đầu đếm giờ!
+    if (mode === 'exam') {
+      if (forceNew) {
+        profile.activeExam = null;
+        saveProfile();
+      }
+      renderExamLobby();
+      return;
+    }
+
+    // Tự động tiếp tục tiến độ dở dang ở TẤT CẢ các chế độ (Quiz 4 tầng, chương, bẫy, đổi số, ôn sai)!
+    const rk = getRoundKey();
     if (!forceNew && rk && profile.chapterRounds?.[rk]) {
       const saved = profile.chapterRounds[rk];
       if (Array.isArray(saved.queue) && saved.queue.length && saved.pos < saved.queue.length) {
@@ -909,7 +1052,7 @@
     sessionMissed = [];
     locked = false;
     hintShown = false;
-    if (getChapterRoundKey() && queue.length) saveChapterRound(0);
+    if (getRoundKey() && queue.length) saveCurrentRound(0);
     renderQuestion();
   }
 
@@ -923,6 +1066,7 @@
     answered = 0;
     locked = false;
     examSecondsLeft = 10 * 60;
+    saveActiveExam(0, true);
     startExamTimer();
     renderQuestion();
   }
@@ -946,6 +1090,8 @@
         }
       } else {
         updateClock();
+        // Lưu đồng hồ liên tục vào localStorage mỗi giây, và đồng bộ Cloud mỗi 15 giây
+        saveActiveExam(pos, examSecondsLeft % 15 === 0);
       }
     }, 1000);
   }
@@ -1109,6 +1255,7 @@
     saveProfile();
     examFillAnswers.push({ q, userInput: String(rawText ?? '').trim() || '(bỏ trống)', isCorrect });
     pos++;
+    saveActiveExam(pos, true);
     renderQuestion();
   }
 
@@ -1157,15 +1304,16 @@
       profile.qHistory[q.id] = h;
     }
     saveProfile();
-    saveChapterRound(pos + 1);
-    updateRoundStats();
-
     if (mode === 'exam') {
       examAnswers.push({ q, chosen, isCorrect });
       pos++;
+      saveActiveExam(pos, true);
+      updateRoundStats();
       renderQuestion();
       return;
     }
+    saveCurrentRound(pos + 1);
+    updateRoundStats();
 
     playTone(isCorrect);
 
@@ -1206,6 +1354,12 @@
   function renderEndScreen() {
     clearExamTimer();
     const isExam = mode === 'exam';
+    if (isExam && profile.activeExam) {
+      profile.activeExam = null;
+      saveProfile();
+    } else if (!isExam) {
+      clearCurrentRound();
+    }
     const mcqCorrect = examAnswers.filter(a => a.isCorrect).length;
     const fillCorrect = examFillAnswers.filter(a => a.isCorrect).length;
     const total = isExam ? (examMcqTotal + examFillTotal) : queue.length;
@@ -1285,7 +1439,7 @@
         renderQuestion();
       };
     }
-    $('#endRestart').onclick = () => { clearChapterRound(); buildQueue(true); };
+    $('#endRestart').onclick = () => { clearCurrentRound(); buildQueue(true); };
     $('#endHome').onclick = () => setMode('home');
   }
 
@@ -1315,7 +1469,7 @@
     buildQueue(false);
   };
   $('#hintBtn').onclick = showHint;
-  $('#restart').onclick = () => { clearChapterRound(); buildQueue(true); };
+  $('#restart').onclick = () => { clearCurrentRound(); buildQueue(true); };
 
   // Keyboard shortcuts: 1-4, Enter, H
   document.addEventListener('keydown', e => {
