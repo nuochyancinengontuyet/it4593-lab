@@ -831,3 +831,26 @@ html[data-wallpaper] .fillInput { background: var(--glass-control); border-color
   background: var(--soft); color: var(--accent); font-size: 13.5px; font-weight: 700;
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
 }
+
+/* Theory Vault (Kho Lý thuyết 100 câu) */
+.theoryAnsBox {
+  padding: 10px 13px; border-radius: 12px;
+  background: color-mix(in srgb, var(--green) 11%, transparent);
+  border: 1px solid color-mix(in srgb, var(--green) 35%, transparent);
+  font-size: 14px; line-height: 1.55; cursor: pointer; position: relative;
+}
+.theoryAnsBox.blind .theoryAnsText { filter: blur(8px); opacity: .16; transition: filter .2s, opacity .2s; }
+.theoryAnsBox.blind::after {
+  content: "👁 Bấm để hé lộ đáp án đúng"; position: absolute; inset: 0;
+  display: grid; place-items: center; font-size: 13px; font-weight: 750; color: var(--accent);
+}
+.theoryAnsBox.blind.revealed .theoryAnsText { filter: none; opacity: 1; }
+.theoryAnsBox.blind.revealed::after { display: none; }
+.theoryChoicesMini {
+  display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; color: var(--muted);
+}
+.theoryChoicesMini .tcItem { padding: 4px 8px; border-radius: 8px; }
+.theoryChoicesMini .tcItem.isAns {
+  color: var(--ink); font-weight: 650;
+  background: color-mix(in srgb, var(--green) 10%, transparent);
+}

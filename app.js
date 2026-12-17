@@ -16,6 +16,8 @@
   const FORMULAS = window.IT4593_FORMULAS || [];
   const QUIZ_BANK = window.IT4593_QUIZ || [];
   const TIERS = window.IT4593_TIERS || {};
+  const THEORY_PARTS = window.IT4593_THEORY_PARTS || [];
+  const THEORY_BANK = window.IT4593_THEORY || [];
 
   // ================= AUDIO EFFECTS (Web Audio API) =================
   let audioCtx = null;
@@ -510,6 +512,8 @@
   let filterTier = 'all';
   let filterChapter = 'all';
   let filterFormulaId = null;
+  let filterTheoryPart = 'all';
+  let filterTheoryId = null;
 
   let queue = [];
   let pos = 0;
@@ -546,7 +550,9 @@
     review:   ['PHỤC HỒI TRÍ NHỚ', 'Ôn lại các câu đã sai', 'Luyện lại những câu bạn từng làm nhầm cho đến khi trả lời đúng hoàn toàn.'],
     chapters: ['12 CHƯƠNG IT4593', 'Bộ 12 Chương Học Tập', 'Chọn bất kỳ chương nào để luyện Quiz chuyên sâu cho chương đó.'],
     vault:    ['FORMULA VAULT', 'Kho 100% Công thức IT4593', 'Tra cứu công thức KaTeX kèm bản chất 1 câu, mẹo nhớ 5 giây và chế độ che Flashcard.'],
-    progress: ['JOURNEY RECORDS', 'Bản đồ Tiến độ & Thành thạo', 'Theo dõi tỷ lệ thuộc công thức và bấm vào từng ô để luyện riêng.']
+    theory:      ['100 CÂU LÝ THUYẾT', 'Luyện Trắc nghiệm Lý thuyết (100 câu)', 'Trọn bộ 100 câu lý thuyết 5 phần (Ch.1, 2, 3, 4, 11) · Tự động lưu tiến độ theo từng phần.'],
+    theoryVault: ['THEORY VAULT', 'Kho Lý thuyết (100 câu SoICT)', 'Tra cứu, tìm kiếm, lọc theo phần/trạng thái và bật chế độ Che đáp án như Flashcard.'],
+    progress: ['JOURNEY RECORDS', 'Bản đồ Tiến độ & Thành thạo', 'Theo dõi tỷ lệ thuộc công thức, 100 câu lý thuyết và bấm vào từng ô để luyện riêng.']
   };
 
   // ================= POPULATE DROPDOWNS =================
@@ -555,7 +561,11 @@
       CHAPTERS.map(c => `<option value="${c.id}">${esc(c.title)}</option>`).join('');
     $('#quizChapterSelect').innerHTML = chOpts;
     $('#vaultChapter').innerHTML = chOpts;
-    $('#headerCount').textContent = `${FORMULAS.length} công thức · ${QUIZ_BANK.length}+ quiz`;
+    const partOpts = `<option value="all">Tất cả 5 phần (100 câu)</option>` +
+      THEORY_PARTS.map(p => `<option value="${p.id}">${esc(p.title)}</option>`).join('');
+    if ($('#theoryPartSelect')) $('#theoryPartSelect').innerHTML = partOpts;
+    if ($('#theoryPartFilter')) $('#theoryPartFilter').innerHTML = partOpts;
+    $('#headerCount').textContent = `${FORMULAS.length} công thức · ${THEORY_BANK.length} lý thuyết`;
   }
 
   // ================= NAVIGATION & HASH ROUTING =================
@@ -569,6 +579,9 @@
         if (ch && ch !== 'all') params.set('ch', ch);
         if (tier && tier !== 'all') params.set('tier', tier);
       }
+    } else if (m === 'theory') {
+      if (filterTheoryId) params.set('q', filterTheoryId);
+      else if (filterTheoryPart && filterTheoryPart !== 'all') params.set('part', filterTheoryPart);
     }
     const q = params.toString();
     return '#/' + m + (q ? '?' + q : '');
@@ -587,20 +600,16 @@
       home: '← Về Trang chủ',
       chapters: '← Về Bộ 12 Chương',
       vault: '← Về Kho Công thức',
+      theoryVault: '← Về Kho Lý thuyết',
       progress: '← Về Tiến độ'
     };
     const dest = (mode === 'quiz' && (filterChapter !== 'all' || filterFormulaId))
       ? (returnTarget || 'chapters')
-      : 'home';
+      : (mode === 'theory' && (filterTheoryId || returnTarget === 'theoryVault' || returnTarget === 'progress'))
+        ? (returnTarget || 'theoryVault')
+        : 'home';
     btn.textContent = labels[dest] || '← Quay lại';
-    btn.onclick = () => {
-      if (window.history.length > 1 && document.referrer === '' && location.hash) {
-        // Luôn điều hướng chắc chắn về màn hình cha
-        setMode(dest);
-      } else {
-        setMode(dest);
-      }
-    };
+    btn.onclick = () => setMode(dest);
   }
 
   function setMode(nextMode, opts = {}) {
@@ -613,8 +622,12 @@
     else if (nextMode === 'quiz' && opts.keepFilters !== true) filterTier = 'all';
     filterFormulaId = opts.formulaId || null;
 
+    if (opts.theoryPart !== undefined) filterTheoryPart = String(opts.theoryPart);
+    else if (nextMode === 'theory' && opts.keepFilters !== true) filterTheoryPart = 'all';
+    filterTheoryId = opts.theoryId || null;
+
     if (opts.from) returnTarget = opts.from;
-    else if (['chapters', 'vault', 'progress', 'home'].includes(prevMode) && prevMode !== nextMode) {
+    else if (['chapters', 'vault', 'theoryVault', 'progress', 'home'].includes(prevMode) && prevMode !== nextMode) {
       returnTarget = prevMode;
     }
 
@@ -635,13 +648,15 @@
     $('#sectionSubtitle').innerHTML = renderRichText(opts.customSub || sub);
 
     // Toggle panels
-    const isStudy = ['quiz', 'traps', 'dynamic', 'exam', 'review'].includes(mode);
+    const isStudy = ['quiz', 'theory', 'traps', 'dynamic', 'exam', 'review'].includes(mode);
     $('#homePanel').classList.toggle('hidden', mode !== 'home');
     $('#roundStats').classList.toggle('hidden', !isStudy);
     $('#study').classList.toggle('hidden', !isStudy);
     $('#setList').classList.toggle('hidden', mode !== 'chapters');
     $('#vaultTools').classList.toggle('hidden', mode !== 'vault');
     $('#vaultList').classList.toggle('hidden', mode !== 'vault');
+    $('#theoryTools')?.classList.toggle('hidden', mode !== 'theoryVault');
+    $('#theoryList')?.classList.toggle('hidden', mode !== 'theoryVault');
     $('#progressPanel').classList.toggle('hidden', mode !== 'progress');
     $('#resumeBadge')?.classList.add('hidden');
     updateBackBar();
@@ -657,6 +672,8 @@
       renderChapters();
     } else if (mode === 'vault') {
       renderVault();
+    } else if (mode === 'theoryVault') {
+      renderTheoryVault();
     } else if (mode === 'progress') {
       renderProgress();
     }
@@ -667,7 +684,7 @@
     const raw = location.hash.replace(/^#\/?/, '');
     if (!raw) { setMode('home', { updateUrl: false }); return; }
     const [slug, qs] = raw.split('?');
-    const valid = ['home', 'quiz', 'traps', 'dynamic', 'exam', 'review', 'chapters', 'vault', 'progress'];
+    const valid = ['home', 'quiz', 'theory', 'traps', 'dynamic', 'exam', 'review', 'chapters', 'vault', 'theoryVault', 'progress'];
     const target = valid.includes(slug) ? slug : 'home';
     const params = new URLSearchParams(qs || '');
     const opts = { updateUrl: false };
@@ -687,6 +704,11 @@
           if (c) { opts.customTitle = c.title; opts.customSub = c.desc; }
         }
       }
+    } else if (target === 'theory') {
+      const qid = params.get('q');
+      const part = params.get('part');
+      if (qid) opts.theoryId = qid;
+      else opts.theoryPart = part || 'all';
     }
     setMode(target, opts);
   }
@@ -753,19 +775,27 @@
   // ================= STUDY / QUIZ ENGINE =================
   function setupStudyMode() {
     const showFilters = mode === 'quiz' && !filterFormulaId;
+    const showTheoryFilter = mode === 'theory' && !filterTheoryId;
     $('#tierFilters').classList.toggle('hidden', !showFilters);
     $('#chapterFilterBox').classList.toggle('hidden', !showFilters);
-    $('#hintBtn').classList.toggle('hidden', mode === 'exam');
+    $('#theoryFilterBox')?.classList.toggle('hidden', !showTheoryFilter);
+    $('#hintBtn').classList.toggle('hidden', mode === 'exam' || mode === 'theory');
 
     if (showFilters) {
       $$('#tierFilters .pill').forEach(p => p.classList.toggle('active', p.dataset.tier === filterTier));
       $('#quizChapterSelect').value = filterChapter;
+    }
+    if (showTheoryFilter && $('#theoryPartSelect')) {
+      $('#theoryPartSelect').value = filterTheoryPart;
     }
 
     if (mode === 'exam') {
       $('#asideDesc').innerHTML = 'Đề thi thử <b>2 phần chuẩn HUST</b>:<br>• <b>Phần 1:</b> 45 câu trắc nghiệm (50 phút)<br>• <b>Phần 2:</b> 3 câu điền đáp án số (10 phút)';
       $('#thirdStatLabel').textContent = 'Thời gian còn lại';
       $('#reviewMissedBtn').disabled = true;
+    } else if (mode === 'theory') {
+      $('#asideDesc').innerHTML = 'Trọn bộ <b>100 câu lý thuyết SoICT</b> chia 5 phần. Tiến độ từng phần được <b>tự động lưu</b> vào máy và Cloud.';
+      $('#thirdStatLabel').textContent = 'Câu cần ôn';
     } else {
       $('#asideDesc').innerHTML = 'Làm trắc nghiệm trước, đọc <b>Phản hồi 3 dòng</b> ngay sau mỗi câu để hiểu dần bản chất.';
       $('#thirdStatLabel').textContent = 'Câu cần ôn';
@@ -780,6 +810,10 @@
       if (filterFormulaId) return `formula:${filterFormulaId}`;
       if (filterChapter !== 'all') return `${filterChapter}:${filterTier}`;
       return `quiz:all:${filterTier}`;
+    }
+    if (mode === 'theory') {
+      if (filterTheoryId) return `theory:q:${filterTheoryId}`;
+      return `theory:${filterTheoryPart}`;
     }
     if (['traps', 'dynamic', 'review'].includes(mode)) return `mode:${mode}`;
     return null;
@@ -1021,26 +1055,20 @@
           pool = [...paramPool, ...staticPool, ...shuffle(bidirPool).slice(0, 20)];
         }
       }
+    } else if (mode === 'theory') {
+      pool = THEORY_BANK.filter(q => {
+        if (filterTheoryId) return q.id === filterTheoryId;
+        if (filterTheoryPart !== 'all' && String(q.part) !== filterTheoryPart) return false;
+        return true;
+      });
     } else if (mode === 'traps') {
       const paramTraps = genParam('all', null).filter(q => q.tier === 4);
       pool = [...QUIZ_BANK.filter(q => q.tier === 4), ...paramTraps];
     } else if (mode === 'dynamic') {
       pool = window.generateDynamicQuestions(16);
-    } else if (mode === 'exam') {
-      // Phần 1: 45 câu trắc nghiệm (18 tĩnh + 15 đổi số + 12 xuôi/ngược) trong 50 phút
-      examPhase = 1;
-      examAnswers = [];
-      examFillAnswers = [];
-      const staticPart = shuffle(QUIZ_BANK).slice(0, 18);
-      const dynPart = window.generateDynamicQuestions(15);
-      const bidirPart = shuffle(genBidir('all', null)).slice(0, 12);
-      pool = shuffle([...staticPart, ...dynPart, ...bidirPart]).slice(0, 45);
-      examMcqTotal = pool.length;
-      examSecondsLeft = 50 * 60;
-      startExamTimer();
     } else if (mode === 'review') {
       const allBidir = genBidir('all', null);
-      const allKnown = [...QUIZ_BANK, ...allBidir];
+      const allKnown = [...QUIZ_BANK, ...THEORY_BANK, ...allBidir];
       pool = allKnown.filter(q => profile.mistakes.includes(q.id));
     }
 
@@ -1146,11 +1174,13 @@
     const dirTag = q.direction === 'forward' ? 'NHỚ XUÔI' : q.direction === 'reverse' ? 'NHỚ NGƯỢC' : null;
     badgeEl.textContent = q.fillIn
       ? `PHẦN 2 · ĐIỀN ĐÁP ÁN`
-      : q.dynamic
-        ? `CH.${q.chapter} · ĐỔI SỐ`
-        : dirTag
-          ? `CH.${q.chapter} · ${dirTag}`
-          : `CH.${q.chapter} · ${tierInfo.badge}`;
+      : q.isTheory
+        ? `CH.${q.chapter} · LÝ THUYẾT`
+        : q.dynamic
+          ? `CH.${q.chapter} · ĐỔI SỐ`
+          : dirTag
+            ? `CH.${q.chapter} · ${dirTag}`
+            : `CH.${q.chapter} · ${tierInfo.badge}`;
     badgeEl.className = 'tierTag' + (q.fillIn || q.dynamic ? ' dynamic' : q.tier === 4 ? ' tier4' : '');
 
     const mathStage = q.displayLatex ? `<div class="formulaStage">${renderMathHTML(q.displayLatex, true)}</div>` : '';
@@ -1468,6 +1498,14 @@
     if (location.hash !== h) try { history.replaceState(null, '', h); } catch {}
     buildQueue(false);
   };
+  if ($('#theoryPartSelect')) {
+    $('#theoryPartSelect').onchange = e => {
+      filterTheoryPart = e.target.value;
+      const h = pageHash(mode, filterChapter, filterTier, filterFormulaId);
+      if (location.hash !== h) try { history.replaceState(null, '', h); } catch {}
+      buildQueue(false);
+    };
+  }
   $('#hintBtn').onclick = showHint;
   $('#restart').onclick = () => { clearCurrentRound(); buildQueue(true); };
 
@@ -1603,17 +1641,156 @@
     renderVault();
   };
 
+  // ================= THEORY VAULT (KHO LÝ THUYẾT 100 CÂU) =================
+  let theoryBlindMode = false;
+
+  function renderTheoryVault() {
+    if (!$('#theoryList')) return;
+    const q = ($('#theorySearch')?.value || '').trim().toLowerCase();
+    const partVal = $('#theoryPartFilter')?.value || 'all';
+    const statusVal = $('#theoryStatusFilter')?.value || 'all';
+    const letters = ['A', 'B', 'C', 'D'];
+
+    const list = THEORY_BANK.filter(item => {
+      if (partVal !== 'all' && String(item.part) !== partVal) return false;
+      const h = profile.qHistory[item.id];
+      const isMissed = profile.mistakes.includes(item.id);
+      const isDone = (h?.c || 0) > 0 && !isMissed;
+      if (statusVal === 'new' && (h?.n || 0) > 0) return false;
+      if (statusVal === 'done' && !isDone) return false;
+      if (statusVal === 'missed' && !isMissed) return false;
+      if (q) {
+        const hay = `${item.prompt} ${item.options.map(o => o.text).join(' ')} chương ${item.chapter}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if ($('#theoryCount')) {
+      $('#theoryCount').textContent = `Hiển thị ${list.length}/${THEORY_BANK.length} câu lý thuyết`;
+    }
+
+    if (!list.length) {
+      $('#theoryList').innerHTML = `<div class="card empty"><p class="caption">Không tìm thấy câu lý thuyết nào khớp với bộ lọc.</p></div>`;
+      return;
+    }
+
+    $('#theoryList').innerHTML = list.map(item => {
+      const partObj = THEORY_PARTS.find(p => p.id === item.part);
+      const h = profile.qHistory[item.id];
+      const isMissed = profile.mistakes.includes(item.id);
+      const statusBadge = isMissed
+        ? `<span class="tilebadge" style="background:color-mix(in srgb,var(--red) 16%,transparent);color:var(--red)">✕ Cần ôn</span>`
+        : (h?.c || 0) > 0
+          ? `<span class="tilebadge" style="background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)">✓ Đã nhớ (${h.c}/${h.n})</span>`
+          : `<span class="tilebadge">Chưa luyện</span>`;
+      const correctOpt = item.options[item.correct];
+      return `
+        <article class="formulaCard">
+          <div class="fcTop">
+            <span class="fcCh">${esc(partObj ? partObj.short : 'Ch.' + item.chapter)}</span>
+            ${statusBadge}
+          </div>
+          <h3 class="fcTitle">${renderRichText(item.prompt)}</h3>
+          <div class="theoryAnsBox ${theoryBlindMode ? 'blind' : ''}" data-reveal-ans title="Bấm để xem/che đáp án">
+            <b>Đáp án ${letters[item.correct]}:</b> ${renderRichText(correctOpt ? correctOpt.text : '')}
+          </div>
+          <details>
+            <summary class="caption" style="cursor:pointer;user-select:none">Xem cả 4 lựa chọn A / B / C / D</summary>
+            <div class="theoryChoicesMini">
+              ${item.options.map((o, idx) => `
+                <div class="${idx === item.correct ? 'okOpt' : ''}">
+                  <b>${letters[idx]}.</b> ${renderRichText(o.text)}
+                </div>
+              `).join('')}
+            </div>
+          </details>
+          <div class="fcFoot">
+            <small class="caption">Chương ${item.chapter} · Câu ${item.num}/100</small>
+            <button type="button" class="secondary" data-practice-theory="${esc(item.id)}">Luyện câu này ›</button>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    $$('#theoryList [data-reveal-ans]').forEach(box => {
+      box.onclick = () => {
+        if (box.classList.contains('blind')) box.classList.toggle('revealed');
+      };
+    });
+    $$('#theoryList [data-practice-theory]').forEach(btn => {
+      btn.onclick = () => {
+        const tid = btn.dataset.practiceTheory;
+        const item = THEORY_BANK.find(x => x.id === tid);
+        setMode('theory', {
+          theoryId: tid,
+          from: 'theoryVault',
+          customTitle: item ? `Ôn lý thuyết · Câu ${item.num}` : 'Ôn lý thuyết',
+          customSub: 'Kiểm tra lại câu lý thuyết này và ghi nhận vào tiến độ.'
+        });
+      };
+    });
+  }
+
+  if ($('#theorySearch')) $('#theorySearch').oninput = renderTheoryVault;
+  if ($('#theoryPartFilter')) $('#theoryPartFilter').onchange = renderTheoryVault;
+  if ($('#theoryStatusFilter')) $('#theoryStatusFilter').onchange = renderTheoryVault;
+  if ($('#theoryBlindToggle')) {
+    $('#theoryBlindToggle').onclick = () => {
+      theoryBlindMode = !theoryBlindMode;
+      $('#theoryBlindToggle').setAttribute('aria-pressed', String(theoryBlindMode));
+      $('#theoryBlindToggle').textContent = theoryBlindMode ? '👁 Đang che đáp án' : '🙈 Che đáp án';
+      $('#theoryBlindToggle').className = theoryBlindMode ? 'primary' : 'secondary';
+      renderTheoryVault();
+    };
+  }
+  if ($('#theoryStartFilteredBtn')) {
+    $('#theoryStartFilteredBtn').onclick = () => {
+      const partVal = $('#theoryPartFilter')?.value || 'all';
+      const partObj = THEORY_PARTS.find(p => String(p.id) === partVal);
+      setMode('theory', {
+        theoryPart: partVal,
+        from: 'theoryVault',
+        customTitle: partObj ? `Luyện Lý thuyết · ${partObj.short}` : 'Luyện Lý thuyết (100 câu)',
+        customSub: partObj ? partObj.title : 'Toàn bộ 100 câu trắc nghiệm lý thuyết 5 phần.'
+      });
+    };
+  }
+
   // ================= PROGRESS PANEL (JOURNEY RAIL) =================
   function renderProgress() {
     const masteredCount = getMasteredCount();
+    const theoryDone = THEORY_BANK.filter(q => (profile.qHistory[q.id]?.c || 0) > 0).length;
     const acc = profile.totalAnswered ? Math.round((profile.totalCorrect / profile.totalAnswered) * 100) : 0;
 
     $('#progressPanel').innerHTML = `
       <h2>Tiến độ học tập IT4593</h2>
       <div class="progressgrid">
         <div class="stat"><small>Công thức đã trả lời đúng</small><strong>${masteredCount}/${FORMULAS.length}</strong></div>
+        <div class="stat"><small>Câu lý thuyết đã nhớ</small><strong>${theoryDone}/${THEORY_BANK.length}</strong></div>
         <div class="stat"><small>Tổng lượt trả lời</small><strong>${profile.totalAnswered}</strong></div>
         <div class="stat"><small>Tỷ lệ chính xác</small><strong>${acc}%</strong></div>
+      </div>
+
+      <h3>Tiến độ Kho Lý thuyết (${THEORY_BANK.length} câu · 5 phần)</h3>
+      <p class="caption">Mỗi ô xanh lá là câu lý thuyết bạn đã trả lời đúng. Bấm vào phần hoặc số câu bất kỳ để luyện ngay.</p>
+      <div class="progChapters" style="margin-bottom:14px">
+        ${THEORY_PARTS.map(p => {
+          const partQs = THEORY_BANK.filter(q => q.part === p.id);
+          const done = partQs.filter(q => (profile.qHistory[q.id]?.c || 0) > 0).length;
+          return `
+            <div class="sectionrow" style="cursor:pointer" data-practice-tpart="${p.id}">
+              <strong>${esc(p.title)}</strong>
+              <span class="tilebadge">${done}/${partQs.length} đã nhớ ›</span>
+            </div>
+          `;
+        }).join('')}
+      </div>
+      <div class="journeyrail" style="margin-bottom:22px">
+        ${THEORY_BANK.map(q => {
+          const done = (profile.qHistory[q.id]?.c || 0) > 0;
+          return `<button type="button" class="journeypoint ${done ? 'done' : ''}" data-tp="${esc(q.id)}" title="Câu ${q.num} (Ch.${q.chapter})">${q.num}</button>`;
+        }).join('')}
       </div>
 
       <h3>Bản đồ Công thức (Journey Rail)</h3>
@@ -1670,6 +1847,30 @@
           formulaId: fid,
           customTitle: f ? `Ôn riêng · ${f.title}` : 'Ôn công thức',
           customSub: 'Đầy đủ Xuôi & Ngược + Thế số đổi số liệu cho công thức này.'
+        });
+      };
+    });
+    $$('#progressPanel [data-tp]').forEach(btn => {
+      btn.onclick = () => {
+        const tid = btn.dataset.tp;
+        const item = THEORY_BANK.find(x => x.id === tid);
+        setMode('theory', {
+          theoryId: tid,
+          from: 'progress',
+          customTitle: item ? `Ôn lý thuyết · Câu ${item.num}` : 'Ôn lý thuyết',
+          customSub: 'Kiểm tra lại câu lý thuyết này và ghi nhận vào tiến độ.'
+        });
+      };
+    });
+    $$('#progressPanel [data-practice-tpart]').forEach(row => {
+      row.onclick = () => {
+        const pid = row.dataset.practiceTpart;
+        const p = THEORY_PARTS.find(x => String(x.id) === pid);
+        setMode('theory', {
+          theoryPart: pid,
+          from: 'progress',
+          customTitle: p ? `Luyện Lý thuyết · ${p.short}` : 'Luyện Lý thuyết',
+          customSub: p ? p.title : ''
         });
       };
     });
@@ -1773,6 +1974,8 @@
   // Re-render once KaTeX finishes loading if deferred script arrived later
   window.addEventListener('load', () => {
     if (mode === 'vault') renderVault();
-    else if (['quiz', 'traps', 'dynamic', 'exam', 'review'].includes(mode) && !locked) renderQuestion();
+    else if (mode === 'theoryVault') renderTheoryVault();
+    else if (mode === 'progress') renderProgress();
+    else if (['quiz', 'theory', 'traps', 'dynamic', 'exam', 'review'].includes(mode) && !locked) renderQuestion();
   });
 })();

@@ -15,7 +15,7 @@
   <!-- KaTeX for crisp math rendering -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="./style.css?v=it4593-9">
+  <link rel="stylesheet" href="./style.css?v=it4593-11">
 </head>
 <body>
   <div id="wallpaperLayer" aria-hidden="true"></div>
@@ -58,6 +58,7 @@
         <div class="navlabel">HỌC TẬP</div>
         <button data-mode="home" class="active"><i>⌂</i><span>Trang chủ<small>ASTRAL STATION</small></span></button>
         <button data-mode="quiz"><i>◈</i><span>Luyện Quiz 4 tầng<small>QUIZ-TO-INTUITION</small></span></button>
+        <button data-mode="theory"><i>✎</i><span>Luyện Lý thuyết<small>100 THEORY QUIZ</small></span></button>
         <button data-mode="traps"><i>⚡</i><span>Săn bẫy HUST<small>TRAP DRILL</small></span></button>
         <button data-mode="dynamic"><i>∞</i><span>Thế số vô hạn<small>DYNAMIC MATH</small></span></button>
         <button data-mode="exam"><i>⏱</i><span>Thi thử GK / CK<small>EXAM SIMULATOR</small></span></button>
@@ -66,6 +67,7 @@
         <div class="navlabel librarynav">QUẢN LÝ</div>
         <button data-mode="chapters"><i>▦</i><span>Bộ 12 Chương<small>STUDY DECKS</small></span></button>
         <button data-mode="vault"><i>▤</i><span>Kho Công thức<small>FORMULA VAULT</small></span></button>
+        <button data-mode="theoryVault"><i>☰</i><span>Kho Lý thuyết<small>THEORY VAULT</small></span></button>
         <button data-mode="progress"><i>◷</i><span>Tiến độ<small>JOURNEY RECORDS</small></span></button>
 
         <div class="navfoot">
@@ -189,6 +191,20 @@
             <p>Tra cứu 100% công thức KaTeX kèm bản chất 1 câu, mẹo nhớ 5 giây và chế độ che để tự nhẩm.</p>
             <span>Mở sổ tay ›</span>
           </button>
+          <button class="module" data-go="theory">
+            <div class="moduleicon">✎</div>
+            <small>100 CÂU LÝ THUYẾT SOICT</small>
+            <h3>Luyện Lý thuyết</h3>
+            <p>Trọn bộ 100 câu trắc nghiệm lý thuyết 5 phần (Ch.1, 2, 3, 4, 11) kèm lưu tiến độ tự động.</p>
+            <span>Luyện ngay ›</span>
+          </button>
+          <button class="module" data-go="theoryVault">
+            <div class="moduleicon">☰</div>
+            <small>TRA CỨU + CHE ĐÁP ÁN</small>
+            <h3>Kho Lý thuyết</h3>
+            <p>Tìm kiếm 100 câu lý thuyết theo phần, lọc câu chưa nhớ và bật chế độ che đáp án Flashcard.</p>
+            <span>Mở Kho Lý thuyết ›</span>
+          </button>
           <button class="module" data-go="exam">
             <div class="moduleicon">⏱</div>
             <small>45 CÂU (50P) + 3 ĐIỀN ĐÁP ÁN (10P)</small>
@@ -237,6 +253,11 @@
               <select id="quizChapterSelect"></select>
             </label>
           </div>
+          <div id="theoryFilterBox" class="chapterSelectWrap hidden">
+            <label>Lọc phần Lý thuyết
+              <select id="theoryPartSelect"></select>
+            </label>
+          </div>
           <label class="check" style="margin-top:12px"><input id="shuffle" type="checkbox" checked> Xáo trộn câu hỏi &amp; đáp án</label>
           <div class="actions">
             <button type="button" class="secondary" id="hintBtn">💡 Gợi ý (H)</button>
@@ -268,6 +289,22 @@
         <small id="vaultCount"></small>
       </section>
       <section id="vaultList" class="vaultGrid hidden"></section>
+
+      <!-- ================= THEORY VAULT (KHO LÝ THUYẾT 100 CÂU) ================= -->
+      <section id="theoryTools" class="archiveTools hidden">
+        <input id="theorySearch" type="search" placeholder="Tìm câu hỏi, từ khóa lý thuyết (vd: fading, Gray, Gram-Schmidt, PSK)..." aria-label="Tìm câu lý thuyết">
+        <select id="theoryPartFilter" aria-label="Lọc theo phần"></select>
+        <select id="theoryStatusFilter" aria-label="Lọc theo trạng thái">
+          <option value="all">Tất cả trạng thái</option>
+          <option value="new">Chưa luyện</option>
+          <option value="done">✓ Đã nhớ</option>
+          <option value="missed">✕ Cần ôn</option>
+        </select>
+        <button type="button" class="secondary" id="theoryBlindToggle" aria-pressed="false">🙈 Che đáp án</button>
+        <button type="button" class="primary" id="theoryStartFilteredBtn">▶ Luyện phần đang lọc</button>
+        <small id="theoryCount"></small>
+      </section>
+      <section id="theoryList" class="vaultGrid hidden"></section>
 
       <!-- ================= PROGRESS PANEL ================= -->
       <section id="progressPanel" class="card hidden"></section>
@@ -359,10 +396,11 @@
     <p id="musicStatus" role="status" class="music-status"></p>
   </dialog>
 
-  <script defer src="./formulas-data.js?v=9"></script>
-  <script defer src="./quiz-data.js?v=9"></script>
-  <script defer src="./chapter-generators.js?v=9"></script>
-  <script defer src="./app.js?v=10"></script>
+  <script defer src="./formulas-data.js?v=11"></script>
+  <script defer src="./quiz-data.js?v=11"></script>
+  <script defer src="./theory-data.js?v=11"></script>
+  <script defer src="./chapter-generators.js?v=11"></script>
+  <script defer src="./app.js?v=11"></script>
   <script defer src="./wallpaper.js"></script>
   <script defer src="./music-list.js"></script>
   <script defer src="./music.js"></script>
