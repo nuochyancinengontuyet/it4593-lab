@@ -1050,7 +1050,7 @@
     $('#chapterFilterBox').classList.toggle('hidden', !showFilters);
     $('#theoryFilterBox')?.classList.toggle('hidden', !showTheoryFilter);
     $('#theoryProgressBox')?.classList.toggle('hidden', mode !== 'theory');
-    $('#hintBtn').classList.toggle('hidden', mode === 'exam' || mode === 'theory');
+    $('#hintBtn').classList.toggle('hidden', mode === 'exam');
 
     if (showFilters) {
       $$('#tierFilters .pill').forEach(p => p.classList.toggle('active', p.dataset.tier === filterTier));
@@ -1068,7 +1068,7 @@
       $('#thirdStatLabel').textContent = 'Thời gian còn lại';
       $('#reviewMissedBtn').disabled = true;
     } else if (mode === 'theory') {
-      $('#asideDesc').innerHTML = 'Trọn bộ <b>100 câu lý thuyết SoICT</b> chia 5 phần. Tiến độ từng phần được <b>tự động lưu</b> vào máy và Cloud.';
+      $('#asideDesc').innerHTML = 'Trọn bộ <b>100 câu lý thuyết SoICT</b> chia 5 phần. Mỗi câu có <b>giải thích chi tiết + phân tích bẫy + mẹo nhớ</b> ngay sau khi chọn đáp án và tự động lưu tiến độ.';
       $('#thirdStatLabel').textContent = 'Câu cần ôn';
     } else {
       $('#asideDesc').innerHTML = 'Làm trắc nghiệm trước, đọc <b>Phản hồi 3 dòng</b> ngay sau mỗi câu để hiểu dần bản chất.';
@@ -1643,16 +1643,31 @@
       else if (i === chosenIdx) btn.classList.add('wrong');
     });
 
-    // Render 3-Line Micro-Explanation Feedback
+    // Render Detailed Explanation Feedback
     const fb = q.feedback || {};
-    $('#feedbackSlot').innerHTML = `
-      <div class="feedback3 ${isCorrect ? '' : 'bad'}">
-        <div class="fbHead">${isCorrect ? '✓ Chính xác!' : '✕ Chưa đúng — Đọc 3 dòng này để nhớ luôn:'}</div>
-        <div class="fbRow"><b>1. Vì sao đúng:</b> ${renderRichText(fb.why || '')}</div>
-        <div class="fbRow"><b>2. Bẫy cần né:</b> ${renderRichText(fb.trap || '')}</div>
-        <div class="fbRow"><b>3. Mẹo nhớ 5 giây:</b> ${renderRichText(fb.hook || '')}</div>
-      </div>
-    `;
+    const correctIdxInView = currentOptions.findIndex(o => o.isCorrect);
+    const correctLetter = ['A', 'B', 'C', 'D'][correctIdxInView] || '';
+    if (q.isTheory) {
+      const correctAnsText = correctIdxInView >= 0 ? (currentOptions[correctIdxInView]?.text || '') : '';
+      $('#feedbackSlot').innerHTML = `
+        <div class="feedback3 theoryExplain ${isCorrect ? '' : 'bad'}">
+          <div class="fbHead">${isCorrect ? `✓ Chính xác! (Đáp án ${correctLetter})` : `✕ Chưa đúng — Đáp án đúng là ${correctLetter}`}</div>
+          ${!isCorrect ? `<div class="fbAnsLine"><b>Đáp án đúng (${correctLetter}):</b> ${renderRichText(correctAnsText)}</div>` : ''}
+          <div class="fbRow"><b>📖 Giải thích chi tiết:</b> ${renderRichText(fb.why || '')}</div>
+          <div class="fbRow"><b>⚠️ Phân tích bẫy &amp; phương án nhiễu:</b> ${renderRichText(fb.trap || '')}</div>
+          <div class="fbRow"><b>💡 Chốt kiến thức nhớ nhanh:</b> ${renderRichText(fb.hook || '')}</div>
+        </div>
+      `;
+    } else {
+      $('#feedbackSlot').innerHTML = `
+        <div class="feedback3 ${isCorrect ? '' : 'bad'}">
+          <div class="fbHead">${isCorrect ? '✓ Chính xác!' : '✕ Chưa đúng — Đọc 3 dòng này để nhớ luôn:'}</div>
+          <div class="fbRow"><b>1. Vì sao đúng:</b> ${renderRichText(fb.why || '')}</div>
+          <div class="fbRow"><b>2. Bẫy cần né:</b> ${renderRichText(fb.trap || '')}</div>
+          <div class="fbRow"><b>3. Mẹo nhớ 5 giây:</b> ${renderRichText(fb.hook || '')}</div>
+        </div>
+      `;
+    }
 
     // Show linked original formula in sidebar
     const linked = FORMULAS.find(f => f.id === q.formulaId);
@@ -2042,7 +2057,7 @@
             <span class="theoryAnsText"><b>Đáp án ${letters[item.correct]}:</b> ${renderRichText(correctOpt ? correctOpt.text : '')}</span>
           </div>
           <details>
-            <summary class="caption" style="cursor:pointer;user-select:none">Xem cả 4 lựa chọn A / B / C / D</summary>
+            <summary class="caption" style="cursor:pointer;user-select:none">Xem 4 lựa chọn A / B / C / D &amp; giải thích chi tiết</summary>
             <div class="theoryChoicesMini">
               ${item.options.map((o, idx) => `
                 <div class="tcItem ${idx === item.correct ? 'isAns' : ''}">
@@ -2050,6 +2065,13 @@
                 </div>
               `).join('')}
             </div>
+            ${item.feedback ? `
+              <div class="theoryVaultExplain">
+                <div><b>📖 Giải thích chi tiết:</b> ${renderRichText(item.feedback.why || '')}</div>
+                <div><b>⚠️ Bẫy &amp; phương án nhiễu:</b> ${renderRichText(item.feedback.trap || '')}</div>
+                <div><b>💡 Chốt nhớ nhanh:</b> ${renderRichText(item.feedback.hook || '')}</div>
+              </div>
+            ` : ''}
           </details>
           <div class="theoryCardActions">
             <button type="button" class="theoryMarkBtn ${isDone ? 'isDone' : ''}" data-mark-theory="done" data-tid="${esc(item.id)}">✓ Đã nhớ</button>
