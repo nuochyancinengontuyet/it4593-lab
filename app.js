@@ -18,6 +18,63 @@
   const TIERS = window.IT4593_TIERS || {};
   const THEORY_PARTS = window.IT4593_THEORY_PARTS || [];
   const THEORY_BANK = window.IT4593_THEORY || [];
+  const STATIC_Q_MAP = new Map([...QUIZ_BANK, ...THEORY_BANK].map(q => [q.id, q]));
+
+  function serializeQuestion(q) {
+    if (q && !q.dynamic && !q.fillIn && !q.direction && STATIC_Q_MAP.has(q.id)) {
+      return q.id;
+    }
+    return q;
+  }
+
+  function serializeQuestionList(arr) {
+    if (!Array.isArray(arr)) return [];
+    return arr.map(serializeQuestion);
+  }
+
+  function hydrateQuestion(item) {
+    if (typeof item === 'string') return STATIC_Q_MAP.get(item) || null;
+    if (item && typeof item === 'object') {
+      if (!item.dynamic && !item.fillIn && !item.direction && STATIC_Q_MAP.has(item.id)) {
+        return STATIC_Q_MAP.get(item.id);
+      }
+      return item;
+    }
+    return null;
+  }
+
+  function hydrateQuestionList(arr) {
+    if (!Array.isArray(arr)) return [];
+    return arr.map(hydrateQuestion).filter(Boolean);
+  }
+
+  function compactChapterRounds(rounds) {
+    const out = {};
+    if (!rounds || typeof rounds !== 'object') return out;
+    for (const [k, r] of Object.entries(rounds)) {
+      if (!r || typeof r !== 'object' || !Array.isArray(r.queue) || !r.queue.length) continue;
+      const compactedQueue = serializeQuestionList(r.queue).filter(item => {
+        if (typeof item === 'string') return STATIC_Q_MAP.has(item);
+        return item && typeof item === 'object';
+      });
+      if (!compactedQueue.length) continue;
+      const posNum = Math.max(0, Number(r.pos) || 0);
+      if (posNum >= compactedQueue.length) continue;
+      out[k] = {
+        queue: compactedQueue,
+        pos: posNum,
+        score: Number(r.score) || 0,
+        answered: Number(r.answered) || 0,
+        streak: Number(r.streak) || 0,
+        sessionMissed: serializeQuestionList(r.sessionMissed).filter(item => {
+          if (typeof item === 'string') return STATIC_Q_MAP.has(item);
+          return item && typeof item === 'object';
+        }),
+        updatedAt: Number(r.updatedAt) || 0
+      };
+    }
+    return out;
+  }
 
   // ================= AUDIO EFFECTS (Web Audio API) =================
   let audioCtx = null;
@@ -113,8 +170,10 @@
     mistakes: [],       // question IDs answered wrong
     mastered: {},       // formulaId -> { n, c }
     qHistory: {},       // questionId -> { n, c }
-    chapterRounds: {},  // universal saved rounds: roundKey -> { queue, pos, score, answered, streak, sessionMissed, updatedAt }
+    chapterRounds: {},  // universal saved rounds (static questions compacted to IDs)
     activeExam: null,   // saved in-progress exam state { phase, queue, pos, score, answered, examAnswers, examFillAnswers, examMcqTotal, examFillTotal, secondsLeft, updatedAt }
+    lastTheoryPart: 'all',
+    theoryPrefs: { part: 'all', status: 'all', blind: false },
     totalAnswered: 0,
     totalCorrect: 0,
     bestStreak: 0,
@@ -125,7 +184,7 @@
   if (!Array.isArray(profiles) || !profiles.length) profiles = [{ id: 'guest', name: 'Khách' }];
   let activeProfileId = readLocal('activeProfile', profiles[0].id);
   let activeKey = 'profile:' + activeProfileId;
-  let profile = { ...freshProfile(), ...readLocal(activeKey, freshProfile()) };
+  let profile = null;
 
   // Firebase cloud state
   let cloud = null;
@@ -154,16 +213,75 @@
   function sanitizeProfile(p) {
     const base = freshProfile();
     if (!p || typeof p !== 'object') return base;
+    const rawPrefs = p.theoryPrefs && typeof p.theoryPrefs === 'object' ? p.theoryPrefs : {};
+    const validStatus = ['all', 'new', 'done', 'missed'];
+    const validParts = ['all', ...THEORY_PARTS.map(pt => String(pt.id))];
+    const lastPart = validParts.includes(String(p.lastTheoryPart ?? 'all')) ? String(p.lastTheoryPart ?? 'all') : 'all';
     return {
       mistakes: Array.isArray(p.mistakes) ? [...new Set(p.mistakes.filter(x => typeof x === 'string'))] : [],
       mastered: p.mastered && typeof p.mastered === 'object' ? p.mastered : {},
       qHistory: p.qHistory && typeof p.qHistory === 'object' ? p.qHistory : {},
-      chapterRounds: p.chapterRounds && typeof p.chapterRounds === 'object' ? p.chapterRounds : {},
+      chapterRounds: compactChapterRounds(p.chapterRounds),
       activeExam: p.activeExam && typeof p.activeExam === 'object' ? p.activeExam : null,
+      lastTheoryPart: lastPart,
+      theoryPrefs: {
+        part: validParts.includes(String(rawPrefs.part ?? 'all')) ? String(rawPrefs.part ?? 'all') : 'all',
+        status: validStatus.includes(String(rawPrefs.status ?? 'all')) ? String(rawPrefs.status ?? 'all') : 'all',
+        blind: !!rawPrefs.blind
+      },
       totalAnswered: Number(p.totalAnswered) || 0,
       totalCorrect: Number(p.totalCorrect) || 0,
       bestStreak: Number(p.bestStreak) || 0,
       updatedAt: Number(p.updatedAt) || 0
+    };
+  }
+  profile = sanitizeProfile(readLocal(activeKey, freshProfile()));
+
+  function mergeProfiles(base, incoming) {
+    const a = sanitizeProfile(base);
+    const b = sanitizeProfile(incoming);
+    const mergeStatsMap = (m1, m2) => {
+      const out = { ...m1 };
+      for (const [k, v] of Object.entries(m2)) {
+        if (!v || typeof v !== 'object') continue;
+        const prev = out[k];
+        if (!prev || typeof prev !== 'object') {
+          out[k] = { n: Number(v.n) || 0, c: Number(v.c) || 0 };
+        } else {
+          out[k] = {
+            n: Math.max(Number(prev.n) || 0, Number(v.n) || 0),
+            c: Math.max(Number(prev.c) || 0, Number(v.c) || 0)
+          };
+        }
+      }
+      return out;
+    };
+    const mergedRounds = { ...a.chapterRounds };
+    for (const [rk, rv] of Object.entries(b.chapterRounds)) {
+      if (!mergedRounds[rk] || (Number(rv.updatedAt) || 0) >= (Number(mergedRounds[rk].updatedAt) || 0)) {
+        mergedRounds[rk] = rv;
+      }
+    }
+    const newer = b.updatedAt >= a.updatedAt ? b : a;
+    const mergedMistakes = new Set([...a.mistakes, ...b.mistakes]);
+    for (const [qid, bv] of Object.entries(b.qHistory)) {
+      const av = a.qHistory[qid];
+      if (b.updatedAt >= a.updatedAt && (bv?.c || 0) > (av?.c || 0)) {
+        mergedMistakes.delete(qid);
+      }
+    }
+    return {
+      mistakes: [...mergedMistakes],
+      mastered: mergeStatsMap(a.mastered, b.mastered),
+      qHistory: mergeStatsMap(a.qHistory, b.qHistory),
+      chapterRounds: mergedRounds,
+      activeExam: newer.activeExam || a.activeExam || b.activeExam,
+      lastTheoryPart: newer.lastTheoryPart || 'all',
+      theoryPrefs: newer.theoryPrefs || { part: 'all', status: 'all', blind: false },
+      totalAnswered: Math.max(a.totalAnswered, b.totalAnswered),
+      totalCorrect: Math.max(a.totalCorrect, b.totalCorrect),
+      bestStreak: Math.max(a.bestStreak, b.bestStreak),
+      updatedAt: Math.max(a.updatedAt, b.updatedAt, Date.now())
     };
   }
 
@@ -178,6 +296,19 @@
       saveTimer = setTimeout(pushCloud, 500);
     }
   }
+
+  function flushPendingSave() {
+    writeLocal(activeKey, profile);
+    if (saveTimer && cloudUser && cloudReady && activeKey === 'cloud:' + cloudUser.uid) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+      pushCloud();
+    }
+  }
+  window.addEventListener('pagehide', flushPendingSave);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushPendingSave();
+  });
 
   async function pushCloud() {
     if (!cloudUser || !cloudReady || !cloud) return;
@@ -282,7 +413,11 @@
           // Chọn bản mới nhất giữa Cloud, cache Cloud cục bộ, hoặc tiến độ khách vừa học
           let chosen = local;
           if (remote && remote.updatedAt >= chosen.updatedAt) chosen = remote;
-          if (!remote && guestLocal.totalAnswered > chosen.totalAnswered) chosen = guestLocal;
+          if (!remote && guestLocal.totalAnswered > chosen.totalAnswered) {
+            chosen = guestLocal;
+          } else if (guestLocal.updatedAt > chosen.updatedAt) {
+            chosen = mergeProfiles(chosen, guestLocal);
+          }
 
           activeKey = key;
           profile = chosen;
@@ -523,6 +658,7 @@
   let sessionMissed = [];
   let locked = false;
   let hintShown = false;
+  let isRetryingMissed = false;
   let currentOptions = []; // shuffled options for current question
 
   // Exam 2-part state: Part 1 = 45 MCQ (50 min), Part 2 = 3 Fill-in (10 min)
@@ -622,8 +758,15 @@
     else if (nextMode === 'quiz' && opts.keepFilters !== true) filterTier = 'all';
     filterFormulaId = opts.formulaId || null;
 
-    if (opts.theoryPart !== undefined) filterTheoryPart = String(opts.theoryPart);
-    else if (nextMode === 'theory' && opts.keepFilters !== true) filterTheoryPart = 'all';
+    if (opts.theoryPart !== undefined) {
+      filterTheoryPart = String(opts.theoryPart);
+      if (nextMode === 'theory' && profile.lastTheoryPart !== filterTheoryPart) {
+        profile.lastTheoryPart = filterTheoryPart;
+        saveProfile();
+      }
+    } else if (nextMode === 'theory' && opts.keepFilters !== true && !opts.theoryId) {
+      filterTheoryPart = pickDefaultTheoryPart();
+    }
     filterTheoryId = opts.theoryId || null;
 
     if (opts.from) returnTarget = opts.from;
@@ -656,6 +799,7 @@
     $('#vaultTools').classList.toggle('hidden', mode !== 'vault');
     $('#vaultList').classList.toggle('hidden', mode !== 'vault');
     $('#theoryTools')?.classList.toggle('hidden', mode !== 'theoryVault');
+    $('#theoryVaultProgress')?.classList.toggle('hidden', mode !== 'theoryVault');
     $('#theoryList')?.classList.toggle('hidden', mode !== 'theoryVault');
     $('#progressPanel').classList.toggle('hidden', mode !== 'progress');
     $('#resumeBadge')?.classList.add('hidden');
@@ -673,6 +817,7 @@
     } else if (mode === 'vault') {
       renderVault();
     } else if (mode === 'theoryVault') {
+      syncTheoryVaultPrefsUI();
       renderTheoryVault();
     } else if (mode === 'progress') {
       renderProgress();
@@ -714,6 +859,101 @@
   }
   window.addEventListener('hashchange', restoreFromHash);
 
+  // ================= THEORY PROGRESS HELPERS =================
+  function isTheoryDone(id) {
+    return (profile.qHistory[id]?.c || 0) > 0 && !profile.mistakes.includes(id);
+  }
+
+  function getTheoryStats(partVal = 'all') {
+    const items = partVal === 'all'
+      ? THEORY_BANK
+      : THEORY_BANK.filter(q => String(q.part) === String(partVal));
+    let done = 0, missed = 0, fresh = 0;
+    for (const q of items) {
+      const isMissed = profile.mistakes.includes(q.id);
+      if (isMissed) missed++;
+      else if ((profile.qHistory[q.id]?.c || 0) > 0) done++;
+      else fresh++;
+    }
+    const total = items.length;
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    return { total, done, missed, fresh, pct };
+  }
+
+  function getBestInProgressTheoryRound() {
+    const rounds = profile.chapterRounds || {};
+    let best = null;
+    for (const [k, r] of Object.entries(rounds)) {
+      if (!k.startsWith('theory:') || k.startsWith('theory:q:')) continue;
+      if (!r || !Array.isArray(r.queue) || !r.queue.length) continue;
+      const p = Number(r.pos) || 0;
+      if (p <= 0 || p >= r.queue.length) continue;
+      if (!best || (Number(r.updatedAt) || 0) > (Number(best.round.updatedAt) || 0)) {
+        best = { key: k, part: k.slice('theory:'.length), round: r };
+      }
+    }
+    return best;
+  }
+
+  function pickDefaultTheoryPart() {
+    const validParts = ['all', ...THEORY_PARTS.map(p => String(p.id))];
+    const last = validParts.includes(String(profile.lastTheoryPart || 'all'))
+      ? String(profile.lastTheoryPart || 'all')
+      : 'all';
+    const lastRound = profile.chapterRounds?.[`theory:${last}`];
+    if (lastRound && Array.isArray(lastRound.queue) && lastRound.pos > 0 && lastRound.pos < lastRound.queue.length) {
+      return last;
+    }
+    const best = getBestInProgressTheoryRound();
+    if (best && validParts.includes(best.part)) return best.part;
+    return last;
+  }
+
+  function refreshTheoryPartOptions() {
+    const sel = $('#theoryPartSelect');
+    if (!sel) return;
+    const allStats = getTheoryStats('all');
+    const allRound = profile.chapterRounds?.['theory:all'];
+    const allProgTxt = (allRound && Array.isArray(allRound.queue) && allRound.pos > 0 && allRound.pos < allRound.queue.length)
+      ? ` · đang dở ${allRound.pos + 1}/${allRound.queue.length}`
+      : '';
+    sel.innerHTML =
+      `<option value="all">Tất cả 5 phần (${allStats.done}/${allStats.total} đã nhớ${allProgTxt})</option>` +
+      THEORY_PARTS.map(p => {
+        const st = getTheoryStats(p.id);
+        const r = profile.chapterRounds?.[`theory:${p.id}`];
+        const rTxt = (r && Array.isArray(r.queue) && r.pos > 0 && r.pos < r.queue.length)
+          ? ` · đang dở ${r.pos + 1}/${r.queue.length}`
+          : '';
+        return `<option value="${p.id}">${esc(p.short)} (${st.done}/${st.total} đã nhớ${rTxt})</option>`;
+      }).join('');
+    sel.value = filterTheoryPart;
+  }
+
+  function updateTheoryAsideSummary() {
+    const box = $('#theoryProgressBox');
+    if (!box) return;
+    if (mode !== 'theory') {
+      box.classList.add('hidden');
+      return;
+    }
+    const totalSt = getTheoryStats('all');
+    const partVal = filterTheoryId ? 'all' : filterTheoryPart;
+    const partObj = THEORY_PARTS.find(p => String(p.id) === String(partVal));
+    const partSt = getTheoryStats(partVal);
+    box.classList.remove('hidden');
+    box.innerHTML = `
+      <b>Tiến độ Lý thuyết</b>
+      <div class="caption" style="margin-top:4px">Tổng: <strong>${totalSt.done}/${totalSt.total}</strong> đã nhớ (${totalSt.pct}%) · ${totalSt.missed} cần ôn</div>
+      <div class="theoryAsideBar"><i style="width:${totalSt.pct}%"></i></div>
+      ${partObj ? `
+        <div class="caption" style="margin-top:8px">${esc(partObj.short)}: <strong>${partSt.done}/${partSt.total}</strong> đã nhớ (${partSt.pct}%)</div>
+        <div class="theoryAsideBar"><i style="width:${partSt.pct}%"></i></div>
+      ` : ''}
+      <div class="caption" style="margin-top:6px;color:var(--green);font-weight:650">✓ Tự động lưu cục bộ &amp; Cloud</div>
+    `;
+  }
+
   // ================= HOME RENDER =================
   function getMasteredCount() {
     return FORMULAS.filter(f => (profile.mastered[f.id]?.c || 0) > 0).length;
@@ -722,6 +962,7 @@
   function renderHome() {
     const masteredCount = getMasteredCount();
     const pct = FORMULAS.length ? Math.round((masteredCount / FORMULAS.length) * 100) : 0;
+    const theorySt = getTheoryStats('all');
     const acc = profile.totalAnswered ? Math.round((profile.totalCorrect / profile.totalAnswered) * 100) : 0;
     const missCount = profile.mistakes.length;
 
@@ -730,6 +971,11 @@
         <small>Công thức đã làm đúng</small>
         <strong>${masteredCount}/${FORMULAS.length}</strong>
         <div class="minibar"><i style="width:${pct}%"></i></div>
+      </div>
+      <div class="stat">
+        <small>Lý thuyết đã nhớ</small>
+        <strong>${theorySt.done}/${theorySt.total}</strong>
+        <div class="minibar"><i style="width:${theorySt.pct}%"></i></div>
       </div>
       <div class="stat">
         <small>Tỷ lệ chính xác</small>
@@ -749,6 +995,10 @@
         <div class="minibar"><i style="width:${pct}%"></i></div>
       </div>
       <div class="heroMiniCard">
+        <div class="heroMiniTop"><small>Lý thuyết SoICT (${theorySt.done}/${theorySt.total})</small><strong>${theorySt.pct}%</strong></div>
+        <div class="minibar"><i style="width:${theorySt.pct}%"></i></div>
+      </div>
+      <div class="heroMiniCard">
         <div class="heroMiniTop"><small>Tổng số câu đã luyện</small><strong>${profile.totalAnswered}</strong></div>
         <div class="minibar"><i style="width:${Math.min(100, profile.totalAnswered * 2)}%"></i></div>
       </div>
@@ -756,6 +1006,26 @@
         <div class="heroMiniTop"><small>Chuỗi đúng dài nhất (Combo)</small><strong>${profile.bestStreak} 🔥</strong></div>
       </div>
     `;
+
+    const bestTheory = getBestInProgressTheoryRound();
+    const updateModuleBadge = (goKey, text, isResuming) => {
+      const card = $(`#homePanel .module[data-go="${goKey}"]`);
+      if (!card) return;
+      let badge = card.querySelector('.moduleProgress');
+      if (!badge) {
+        badge = document.createElement('div');
+        badge.className = 'moduleProgress';
+        const anchor = card.querySelector('span:last-of-type');
+        card.insertBefore(badge, anchor || null);
+      }
+      badge.className = 'moduleProgress' + (isResuming ? ' resuming' : '');
+      badge.textContent = text;
+    };
+    const theoryBadgeText = bestTheory
+      ? `${theorySt.done}/${theorySt.total} đã nhớ · ▶ Đang dở câu ${bestTheory.round.pos + 1}/${bestTheory.round.queue.length}`
+      : `${theorySt.done}/${theorySt.total} đã nhớ (${theorySt.pct}%)`;
+    updateModuleBadge('theory', theoryBadgeText, !!bestTheory);
+    updateModuleBadge('theoryVault', `${theorySt.done}/${theorySt.total} đã nhớ · ${theorySt.missed} cần ôn`, theorySt.done > 0);
 
     const trapTotal = QUIZ_BANK.filter(q => q.tier === 4).length;
     const trapDone = QUIZ_BANK.filter(q => q.tier === 4 && (profile.qHistory[q.id]?.c || 0) > 0).length;
@@ -779,6 +1049,7 @@
     $('#tierFilters').classList.toggle('hidden', !showFilters);
     $('#chapterFilterBox').classList.toggle('hidden', !showFilters);
     $('#theoryFilterBox')?.classList.toggle('hidden', !showTheoryFilter);
+    $('#theoryProgressBox')?.classList.toggle('hidden', mode !== 'theory');
     $('#hintBtn').classList.toggle('hidden', mode === 'exam' || mode === 'theory');
 
     if (showFilters) {
@@ -786,7 +1057,10 @@
       $('#quizChapterSelect').value = filterChapter;
     }
     if (showTheoryFilter && $('#theoryPartSelect')) {
-      $('#theoryPartSelect').value = filterTheoryPart;
+      refreshTheoryPartOptions();
+    }
+    if (mode === 'theory') {
+      updateTheoryAsideSummary();
     }
 
     if (mode === 'exam') {
@@ -824,6 +1098,7 @@
       saveActiveExam(nextPos);
       return;
     }
+    if (isRetryingMissed) return;
     const rk = getRoundKey();
     if (!rk || !queue.length) return;
     profile.chapterRounds = profile.chapterRounds || {};
@@ -831,12 +1106,12 @@
       delete profile.chapterRounds[rk];
     } else {
       profile.chapterRounds[rk] = {
-        queue,
+        queue: serializeQuestionList(queue),
         pos: nextPos,
         score,
         answered,
         streak,
-        sessionMissed,
+        sessionMissed: serializeQuestionList(sessionMissed),
         updatedAt: Date.now()
       };
     }
@@ -976,6 +1251,7 @@
 
   function buildQueue(forceNew = false) {
     clearExamTimer();
+    isRetryingMissed = false;
     const badge = $('#resumeBadge');
     badge?.classList.add('hidden');
 
@@ -993,13 +1269,15 @@
     const rk = getRoundKey();
     if (!forceNew && rk && profile.chapterRounds?.[rk]) {
       const saved = profile.chapterRounds[rk];
-      if (Array.isArray(saved.queue) && saved.queue.length && saved.pos < saved.queue.length) {
-        queue = saved.queue;
-        pos = saved.pos || 0;
-        score = saved.score || 0;
-        answered = saved.answered || 0;
-        streak = saved.streak || 0;
-        sessionMissed = Array.isArray(saved.sessionMissed) ? saved.sessionMissed : [];
+      const hydratedQueue = hydrateQuestionList(saved.queue);
+      const savedPos = Math.max(0, Number(saved.pos) || 0);
+      if (hydratedQueue.length && savedPos < hydratedQueue.length) {
+        queue = hydratedQueue;
+        pos = savedPos;
+        score = Number(saved.score) || 0;
+        answered = Number(saved.answered) || 0;
+        streak = Number(saved.streak) || 0;
+        sessionMissed = hydrateQuestionList(saved.sessionMissed);
         locked = false;
         hintShown = false;
         if (badge && pos > 0) {
@@ -1343,6 +1621,17 @@
       return;
     }
     saveCurrentRound(pos + 1);
+    if (!isRetryingMissed && getRoundKey()) {
+      const badge = $('#resumeBadge');
+      if (badge) {
+        badge.textContent = `✓ Đã lưu tiến độ (${Math.min(pos + 1, queue.length)}/${queue.length})`;
+        badge.classList.remove('hidden');
+      }
+    }
+    if (mode === 'theory') {
+      refreshTheoryPartOptions();
+      updateTheoryAsideSummary();
+    }
     updateRoundStats();
 
     playTone(isCorrect);
@@ -1463,6 +1752,7 @@
     if ($('#endRetryMissed')) {
       $('#endRetryMissed').onclick = () => {
         if (mode === 'exam') mode = 'quiz';
+        isRetryingMissed = true;
         queue = shuffle(sessionMissed);
         pos = score = answered = streak = 0;
         sessionMissed = [];
@@ -1476,6 +1766,7 @@
   // Review missed in current session
   $('#reviewMissedBtn').onclick = () => {
     if (!sessionMissed.length || mode === 'exam') return;
+    isRetryingMissed = true;
     queue = shuffle(sessionMissed);
     pos = score = answered = streak = 0;
     sessionMissed = [];
@@ -1501,9 +1792,13 @@
   if ($('#theoryPartSelect')) {
     $('#theoryPartSelect').onchange = e => {
       filterTheoryPart = e.target.value;
+      profile.lastTheoryPart = filterTheoryPart;
+      saveProfile();
       const h = pageHash(mode, filterChapter, filterTier, filterFormulaId);
       if (location.hash !== h) try { history.replaceState(null, '', h); } catch {}
       buildQueue(false);
+      refreshTheoryPartOptions();
+      updateTheoryAsideSummary();
     };
   }
   $('#hintBtn').onclick = showHint;
@@ -1642,7 +1937,28 @@
   };
 
   // ================= THEORY VAULT (KHO LÝ THUYẾT 100 CÂU) =================
-  let theoryBlindMode = false;
+  let theoryBlindMode = !!profile.theoryPrefs?.blind;
+
+  function syncTheoryVaultPrefsUI() {
+    const prefs = profile.theoryPrefs || { part: 'all', status: 'all', blind: false };
+    theoryBlindMode = !!prefs.blind;
+    if ($('#theoryPartFilter')) $('#theoryPartFilter').value = prefs.part || 'all';
+    if ($('#theoryStatusFilter')) $('#theoryStatusFilter').value = prefs.status || 'all';
+    if ($('#theoryBlindToggle')) {
+      $('#theoryBlindToggle').setAttribute('aria-pressed', String(theoryBlindMode));
+      $('#theoryBlindToggle').textContent = theoryBlindMode ? '👁 Đang che đáp án' : '🙈 Che đáp án';
+      $('#theoryBlindToggle').className = theoryBlindMode ? 'primary' : 'secondary';
+    }
+  }
+
+  function saveTheoryVaultPrefs() {
+    profile.theoryPrefs = {
+      part: $('#theoryPartFilter')?.value || 'all',
+      status: $('#theoryStatusFilter')?.value || 'all',
+      blind: !!theoryBlindMode
+    };
+    saveProfile();
+  }
 
   function renderTheoryVault() {
     if (!$('#theoryList')) return;
@@ -1651,12 +1967,41 @@
     const statusVal = $('#theoryStatusFilter')?.value || 'all';
     const letters = ['A', 'B', 'C', 'D'];
 
+    const strip = $('#theoryVaultProgress');
+    if (strip) {
+      const stAll = getTheoryStats('all');
+      const best = getBestInProgressTheoryRound();
+      strip.innerHTML = `
+        <div class="theoryProgTop">
+          <div class="theoryProgMeta">
+            <span>Đã nhớ: <strong>${stAll.done}/${stAll.total}</strong> (${stAll.pct}%)</span>
+            <span>Cần ôn: <strong style="color:var(--red)">${stAll.missed}</strong></span>
+            <span>Chưa luyện: <strong>${stAll.fresh}</strong></span>
+          </div>
+          <button type="button" class="primary" id="theoryResumeFromVaultBtn" style="padding:8px 14px;font-size:13px">
+            ${best ? `▶ Tiếp tục Luyện Lý thuyết (câu ${best.round.pos + 1}/${best.round.queue.length})` : '▶ Luyện Lý thuyết ngay'}
+          </button>
+        </div>
+        <div class="minibar"><i style="width:${stAll.pct}%"></i></div>
+      `;
+      $('#theoryResumeFromVaultBtn').onclick = () => {
+        const targetPart = best ? best.part : (partVal !== 'all' ? partVal : pickDefaultTheoryPart());
+        const partObj = THEORY_PARTS.find(p => String(p.id) === String(targetPart));
+        setMode('theory', {
+          theoryPart: targetPart,
+          from: 'theoryVault',
+          customTitle: partObj ? `Luyện Lý thuyết · ${partObj.short}` : 'Luyện Lý thuyết (100 câu)',
+          customSub: partObj ? partObj.title : 'Toàn bộ 100 câu trắc nghiệm lý thuyết 5 phần.'
+        });
+      };
+    }
+
     const list = THEORY_BANK.filter(item => {
       if (partVal !== 'all' && String(item.part) !== partVal) return false;
       const h = profile.qHistory[item.id];
       const isMissed = profile.mistakes.includes(item.id);
       const isDone = (h?.c || 0) > 0 && !isMissed;
-      if (statusVal === 'new' && (h?.n || 0) > 0) return false;
+      if (statusVal === 'new' && (isDone || isMissed || (h?.n || 0) > 0)) return false;
       if (statusVal === 'done' && !isDone) return false;
       if (statusVal === 'missed' && !isMissed) return false;
       if (q) {
@@ -1679,9 +2024,10 @@
       const partObj = THEORY_PARTS.find(p => p.id === item.part);
       const h = profile.qHistory[item.id];
       const isMissed = profile.mistakes.includes(item.id);
+      const isDone = (h?.c || 0) > 0 && !isMissed;
       const statusBadge = isMissed
         ? `<span class="tilebadge" style="background:color-mix(in srgb,var(--red) 16%,transparent);color:var(--red)">✕ Cần ôn</span>`
-        : (h?.c || 0) > 0
+        : isDone
           ? `<span class="tilebadge" style="background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)">✓ Đã nhớ (${h.c}/${h.n})</span>`
           : `<span class="tilebadge">Chưa luyện</span>`;
       const correctOpt = item.options[item.correct];
@@ -1693,18 +2039,22 @@
           </div>
           <h3 class="fcTitle">${renderRichText(item.prompt)}</h3>
           <div class="theoryAnsBox ${theoryBlindMode ? 'blind' : ''}" data-reveal-ans title="Bấm để xem/che đáp án">
-            <b>Đáp án ${letters[item.correct]}:</b> ${renderRichText(correctOpt ? correctOpt.text : '')}
+            <span class="theoryAnsText"><b>Đáp án ${letters[item.correct]}:</b> ${renderRichText(correctOpt ? correctOpt.text : '')}</span>
           </div>
           <details>
             <summary class="caption" style="cursor:pointer;user-select:none">Xem cả 4 lựa chọn A / B / C / D</summary>
             <div class="theoryChoicesMini">
               ${item.options.map((o, idx) => `
-                <div class="${idx === item.correct ? 'okOpt' : ''}">
+                <div class="tcItem ${idx === item.correct ? 'isAns' : ''}">
                   <b>${letters[idx]}.</b> ${renderRichText(o.text)}
                 </div>
               `).join('')}
             </div>
           </details>
+          <div class="theoryCardActions">
+            <button type="button" class="theoryMarkBtn ${isDone ? 'isDone' : ''}" data-mark-theory="done" data-tid="${esc(item.id)}">✓ Đã nhớ</button>
+            <button type="button" class="theoryMarkBtn ${isMissed ? 'isMissed' : ''}" data-mark-theory="missed" data-tid="${esc(item.id)}">✕ Cần ôn</button>
+          </div>
           <div class="fcFoot">
             <small class="caption">Chương ${item.chapter} · Câu ${item.num}/100</small>
             <button type="button" class="secondary" data-practice-theory="${esc(item.id)}">Luyện câu này ›</button>
@@ -1716,6 +2066,40 @@
     $$('#theoryList [data-reveal-ans]').forEach(box => {
       box.onclick = () => {
         if (box.classList.contains('blind')) box.classList.toggle('revealed');
+      };
+    });
+    $$('#theoryList [data-mark-theory]').forEach(btn => {
+      btn.onclick = () => {
+        const tid = btn.dataset.tid;
+        const kind = btn.dataset.markTheory;
+        const savedScroll = window.scrollY;
+        const prev = profile.qHistory[tid] || { n: 0, c: 0 };
+        const currentlyMissed = profile.mistakes.includes(tid);
+        const currentlyDone = (prev.c || 0) > 0 && !currentlyMissed;
+
+        if (kind === 'done') {
+          if (currentlyDone) {
+            delete profile.qHistory[tid];
+          } else {
+            profile.qHistory[tid] = {
+              n: Math.max(1, prev.n || 0, prev.c || 0),
+              c: Math.max(1, prev.c || 0)
+            };
+            profile.mistakes = profile.mistakes.filter(id => id !== tid);
+          }
+        } else if (kind === 'missed') {
+          if (currentlyMissed) {
+            profile.mistakes = profile.mistakes.filter(id => id !== tid);
+          } else {
+            if (!profile.mistakes.includes(tid)) profile.mistakes.push(tid);
+            if (!profile.qHistory[tid] || (profile.qHistory[tid].n || 0) < 1) {
+              profile.qHistory[tid] = { n: 1, c: prev.c || 0 };
+            }
+          }
+        }
+        saveProfile();
+        renderTheoryVault();
+        window.scrollTo({ top: savedScroll });
       };
     });
     $$('#theoryList [data-practice-theory]').forEach(btn => {
@@ -1733,14 +2117,19 @@
   }
 
   if ($('#theorySearch')) $('#theorySearch').oninput = renderTheoryVault;
-  if ($('#theoryPartFilter')) $('#theoryPartFilter').onchange = renderTheoryVault;
-  if ($('#theoryStatusFilter')) $('#theoryStatusFilter').onchange = renderTheoryVault;
+  if ($('#theoryPartFilter')) {
+    $('#theoryPartFilter').onchange = () => { saveTheoryVaultPrefs(); renderTheoryVault(); };
+  }
+  if ($('#theoryStatusFilter')) {
+    $('#theoryStatusFilter').onchange = () => { saveTheoryVaultPrefs(); renderTheoryVault(); };
+  }
   if ($('#theoryBlindToggle')) {
     $('#theoryBlindToggle').onclick = () => {
       theoryBlindMode = !theoryBlindMode;
       $('#theoryBlindToggle').setAttribute('aria-pressed', String(theoryBlindMode));
       $('#theoryBlindToggle').textContent = theoryBlindMode ? '👁 Đang che đáp án' : '🙈 Che đáp án';
       $('#theoryBlindToggle').className = theoryBlindMode ? 'primary' : 'secondary';
+      saveTheoryVaultPrefs();
       renderTheoryVault();
     };
   }
@@ -1760,7 +2149,7 @@
   // ================= PROGRESS PANEL (JOURNEY RAIL) =================
   function renderProgress() {
     const masteredCount = getMasteredCount();
-    const theoryDone = THEORY_BANK.filter(q => (profile.qHistory[q.id]?.c || 0) > 0).length;
+    const theoryDone = getTheoryStats('all').done;
     const acc = profile.totalAnswered ? Math.round((profile.totalCorrect / profile.totalAnswered) * 100) : 0;
 
     $('#progressPanel').innerHTML = `
@@ -1776,19 +2165,24 @@
       <p class="caption">Mỗi ô xanh lá là câu lý thuyết bạn đã trả lời đúng. Bấm vào phần hoặc số câu bất kỳ để luyện ngay.</p>
       <div class="progChapters" style="margin-bottom:14px">
         ${THEORY_PARTS.map(p => {
-          const partQs = THEORY_BANK.filter(q => q.part === p.id);
-          const done = partQs.filter(q => (profile.qHistory[q.id]?.c || 0) > 0).length;
+          const st = getTheoryStats(p.id);
+          const r = profile.chapterRounds?.[`theory:${p.id}`];
+          const rLen = r && Array.isArray(r.queue) ? r.queue.length : 0;
+          const inProg = r && r.pos > 0 && r.pos < rLen;
           return `
             <div class="sectionrow" style="cursor:pointer" data-practice-tpart="${p.id}">
-              <strong>${esc(p.title)}</strong>
-              <span class="tilebadge">${done}/${partQs.length} đã nhớ ›</span>
+              <div>
+                <strong>${esc(p.title)}</strong>
+                ${inProg ? `<div class="deckResume">▶ Đang làm dở ${r.pos}/${rLen}</div>` : ''}
+              </div>
+              <span class="tilebadge">${st.done}/${st.total} đã nhớ ›</span>
             </div>
           `;
         }).join('')}
       </div>
       <div class="journeyrail" style="margin-bottom:22px">
         ${THEORY_BANK.map(q => {
-          const done = (profile.qHistory[q.id]?.c || 0) > 0;
+          const done = isTheoryDone(q.id);
           return `<button type="button" class="journeypoint ${done ? 'done' : ''}" data-tp="${esc(q.id)}" title="Câu ${q.num} (Ch.${q.chapter})">${q.num}</button>`;
         }).join('')}
       </div>
@@ -1957,6 +2351,12 @@
   });
 
   // ================= BOOT =================
+  if ($('#shuffle')) {
+    $('#shuffle').checked = !!readLocal('shuffle', true);
+    $('#shuffle').addEventListener('change', () => {
+      writeLocal('shuffle', $('#shuffle').checked);
+    });
+  }
   initSelects();
   updateAccountUI();
   restoreFromHash();
